@@ -52,7 +52,10 @@ browser under `file://` — use a local server for full functionality.
   wallet is connected, the Vault shows that wallet's live BNB + token
   balances (curated list: USDT, WBNB, BUSD, CAKE, BTCB, SWARM, TRIFORGE,
   ANTZ, APANDA) above the sample list, read via the BSC public RPC.
-  NFTs are not listed live — that needs an indexer API key (not configured).
+  NFTs are counted per collection (balanceOf on index + known contracts).
+  With the visitor's own free Ankr API key saved in the Vault tab (stored
+  only in that browser, sent only to rpc.ankr.com), the Vault also lists
+  NFT token IDs and priced token balances outside the checked list.
 
 ## APIs called (all keyless, no sign-in)
 
@@ -89,8 +92,8 @@ browser under `file://` — use a local server for full functionality.
   hidden. The index is BSC-only today, so the non-BSC chain boxes filter
   everything out until a multi-chain index exists.
 - **Vault demo entries are sample data, not real holdings.** Live balances
-  appear only for a connected wallet (BNB + curated tokens); NFTs need an
-  indexer API key. Nothing in the Vault is live account data unless a wallet
-  is connected.
+  appear only for a connected wallet (BNB + curated tokens); NFT token IDs
+  and extra priced tokens need the visitor's own free Ankr API key. Nothing
+  in the Vault is live account data unless a wallet is connected.
 - **No prices are invented.** Every number shown comes from a live API call
   or is labelled seeded / last-known.
