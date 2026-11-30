@@ -1,16 +1,16 @@
-/* Web3 Radar — radar-console theme: black background, lime-green accent. */
+/* Web3 Radar — Binance black & gold theme. */
 :root {
-  --bg: #0a0f0a;
-  --bg-panel: #101710;
-  --bg-panel-2: #151f15;
-  --border: #2a3a2a;
-  --text: #e5f0e0;
-  --muted: #8fa08a;
-  --accent: #a3e635;
-  --accent-dim: #65a30d;
-  --warn: #fbbf24;
-  --danger: #f87171;
-  --ok: #4ade80;
+  --bg: #0b0e11;
+  --bg-panel: #181a20;
+  --bg-panel-2: #1e2329;
+  --border: #2b3139;
+  --text: #eaecef;
+  --muted: #848e9c;
+  --accent: #f0b90b;
+  --accent-dim: #c9a227;
+  --warn: #f0b90b;
+  --danger: #f6465d;
+  --ok: #0ecb81;
   --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -27,13 +27,13 @@ body {
 }
 
 a { color: var(--accent); }
-a:hover { color: #c8f169; }
+a:hover { color: #f8d33a; }
 
 header.app-header {
   border-bottom: 1px solid var(--border);
   padding: 16px 20px 12px;
   background:
-    radial-gradient(circle at 85% 0%, rgba(163, 230, 53, 0.12), transparent 55%),
+    radial-gradient(circle at 85% 0%, rgba(240, 185, 11, 0.12), transparent 55%),
     var(--bg-panel);
 }
 header.app-header h1 {
@@ -46,6 +46,17 @@ header.app-header h1 {
 header.app-header h1 .dot { color: var(--text); }
 header.app-header p { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; }
 header.app-header .pill-row { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+
+.lang-switch { text-align: right; margin-bottom: 6px; }
+.lang-switch button {
+  margin: 0;
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent-dim);
+  font-size: 0.82rem;
+  padding: 5px 12px;
+}
+.lang-switch button:hover { background: rgba(240, 185, 11, 0.1); }
 
 .pill {
   font-family: var(--mono);
@@ -122,16 +133,16 @@ button {
   font-family: var(--mono);
   font-size: 0.9rem;
   background: var(--accent);
-  color: #101703;
+  color: #0b0e11;
   border: none;
   border-radius: 6px;
   padding: 9px 16px;
   cursor: pointer;
   margin: 8px 8px 0 0;
 }
-button:hover { background: #b8f34d; }
+button:hover { background: #f8d33a; }
 button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent-dim); }
-button.secondary:hover { background: rgba(163, 230, 53, 0.1); }
+button.secondary:hover { background: rgba(240, 185, 11, 0.1); }
 button:disabled, button[disabled] {
   background: var(--bg-panel-2);
   color: var(--muted);
@@ -198,9 +209,9 @@ table th { font-family: var(--mono); color: var(--muted); font-size: 0.78rem; te
   margin: 12px 0;
   border: 1px solid var(--border);
 }
-.verdict.ready { border-color: var(--ok); color: var(--ok); background: rgba(74, 222, 128, 0.08); }
-.verdict.not-ready { border-color: var(--warn); color: var(--warn); background: rgba(251, 191, 36, 0.06); }
-.verdict.blocked { border-color: var(--danger); color: var(--danger); background: rgba(248, 113, 113, 0.08); }
+.verdict.ready { border-color: var(--ok); color: var(--ok); background: rgba(14, 203, 129, 0.08); }
+.verdict.not-ready { border-color: var(--warn); color: var(--warn); background: rgba(240, 185, 11, 0.06); }
+.verdict.blocked { border-color: var(--danger); color: var(--danger); background: rgba(246, 70, 93, 0.08); }
 
 .kv { display: grid; grid-template-columns: 150px 1fr; gap: 4px 10px; font-size: 0.92rem; }
 .kv dt { color: var(--muted); }
