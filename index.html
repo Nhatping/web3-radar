@@ -10,8 +10,9 @@
 <body>
 
 <header class="app-header">
+  <div class="lang-switch"><button id="lang-toggle" type="button">Tiếng Việt</button></div>
   <h1>WEB3 RADAR<span class="dot">_</span></h1>
-  <p>Scan new BSC mints. Verify contracts. Preview before you mint or sell. Track what you hold.</p>
+  <p data-i18n="tagline">Scan new BSC mints. Verify contracts. Preview before you mint or sell. Track what you hold.</p>
   <div class="pill-row">
     <span class="pill accent">BSC-ONLY MVP</span>
     <span class="pill">WALLET CONNECT — SAVE ON-CHAIN · NO AUTO-TRADES</span>
@@ -20,15 +21,15 @@
 </header>
 
 <section class="panel">
-  <h2>New here? Start here — 60 seconds</h2>
-  <p><b>No wallet needed to browse.</b> Radar, Check, Preview and Vault all work right away. Saving your criteria on-chain is optional, and only for Agent ID holders.</p>
+  <h2 data-i18n="guideTitle">New here? Start here — 60 seconds</h2>
+  <p data-i18n-html="guideIntro"><b>No wallet needed to browse.</b> Radar, Check, Preview and Vault all work right away. Saving your criteria on-chain is optional, and only for Agent ID holders.</p>
   <ol>
-    <li><b>Browse new mints</b> in Radar below, filtered by your criteria (free-only, max fee, chains).</li>
-    <li><b>Paste any contract</b> in Check to verify it — source, tax, honeypot, liquidity — before you mint.</li>
-    <li><b>Run Preview</b> before minting or selling, and track what you hold in Vault.</li>
-    <li><b>Optional — save on-chain:</b> if you hold an Agent ID, click <b>Connect wallet</b> (in Radar) to store your criteria in the contract. Binance Agentic Wallet holders: your agent saves it for you, no browser wallet needed.</li>
+    <li data-i18n-html="guideStep1"><b>Browse new mints</b> in Radar below, filtered by your criteria (free-only, max fee, chains).</li>
+    <li data-i18n-html="guideStep2"><b>Paste any contract</b> in Check to verify it — source, tax, honeypot, liquidity — before you mint.</li>
+    <li data-i18n-html="guideStep3"><b>Run Preview</b> before minting or selling, and track what you hold in Vault.</li>
+    <li data-i18n-html="guideStep4"><b>Optional — save on-chain:</b> if you hold an Agent ID, click <b>Connect wallet</b> (in Radar) to store your criteria in the contract. Binance Agentic Wallet holders: your agent saves it for you, no browser wallet needed.</li>
   </ol>
-  <p class="muted">Watch the 60-second demo: <a href="demo-video.mp4">demo-video.mp4</a> · No auto-trades, no approvals — this dApp never moves your funds.</p>
+  <p class="muted" data-i18n-html="guideDemo">Watch the 60-second demo: <a href="demo-video.mp4">demo-video.mp4</a> · No auto-trades, no approvals — this dApp never moves your funds.</p>
 </section>
 
 <nav class="tabs" role="tablist" aria-label="Web3 Radar sections">
@@ -43,20 +44,20 @@
   <!-- ============ 1. RADAR ============ -->
   <section id="tab-radar" class="tab active" role="tabpanel" aria-labelledby="tab-btn-radar">
     <div class="panel">
-      <h2>Radar — new projects</h2>
+      <h2 data-i18n="radarTitle">Radar — new projects</h2>
       <p class="muted">Source: MINTS index of Binance Agent ID free mints on BNB Chain
         (<a href="https://mints-bnb.pages.dev" target="_blank" rel="noopener">mints-bnb.pages.dev</a>).
         The index is BSC-only today, so the chain filter below only affects BSC listings for now.
         <span id="radar-updated" class="mono small"></span></p>
 
-      <h3>Your criteria (filter locally)</h3>
+      <h3 data-i18n="criteriaTitle">Your criteria (filter locally)</h3>
       <div class="check-row">
         <input type="checkbox" id="crit-free-only">
-        <label for="crit-free-only">Free only (free mint, gas only)</label>
+        <label for="crit-free-only" data-i18n="freeOnly">Free only (free mint, gas only)</label>
       </div>
-      <label for="crit-max-fee">Max fee (USD) — leave empty for no limit</label>
-      <input type="number" id="crit-max-fee" min="0" step="0.01" placeholder="e.g. 4">
-      <label>Chains</label>
+      <label for="crit-max-fee" data-i18n="maxFee">Max fee (USD) — leave empty for no limit</label>
+      <input type="number" id="crit-max-fee" min="0" step="0.01" placeholder="e.g. 4" data-i18n-ph="maxFeePh">
+      <label data-i18n="chains">Chains</label>
       <div class="chain-row" id="crit-chains">
         <span class="check-row"><input type="checkbox" id="chain-bsc" value="1" checked><label for="chain-bsc">BSC</label></span>
         <span class="check-row"><input type="checkbox" id="chain-eth" value="2"><label for="chain-eth">Ethereum</label></span>
@@ -66,34 +67,34 @@
       </div>
       <div class="check-row">
         <input type="checkbox" id="crit-hide-soldout" checked>
-        <label for="crit-hide-soldout">Hide sold-out projects</label>
+        <label for="crit-hide-soldout" data-i18n="hideSoldOut">Hide sold-out projects</label>
       </div>
-      <button id="radar-apply" type="button">Apply filter</button>
-      <button id="radar-refresh" type="button" class="secondary">Refresh index</button>
-      <button id="radar-alerts" type="button" class="secondary">Enable alerts</button>
+      <button id="radar-apply" type="button" data-i18n="applyFilter">Apply filter</button>
+      <button id="radar-refresh" type="button" class="secondary" data-i18n="refreshIndex">Refresh index</button>
+      <button id="radar-alerts" type="button" class="secondary" data-i18n="enableAlerts">Enable alerts</button>
 
       <div class="notice">
-        <strong>On-chain save — optional, and only for Agent ID holders.</strong>
+        <span data-i18n-html="saveNotice"><strong>On-chain save — optional, and only for Agent ID holders.</strong>
         Everything on this page works without a wallet. Saving writes your criteria to the RadarRegistry contract on BSC mainnet
         (address below). Nothing is sent without your confirmation in the wallet;
         the transaction only stores your criteria — no funds move. "Hide sold-out"
         stays local-only: the contract stores free-only, max fee and chains.
-        Empty max fee is saved as 0, meaning no cap.
+        Empty max fee is saved as 0, meaning no cap.</span>
         <br><span class="small muted">Contract (deployed + verified):
         <span class="mono" id="contract-address-note">testnet 0x... / mainnet 0x...</span></span>
       </div>
       <p>
-        <button id="wallet-connect" type="button">Connect wallet</button>
-        <span class="small muted" id="wallet-status">Not connected.</span>
+        <button id="wallet-connect" type="button" data-i18n="connectWallet">Connect wallet</button>
+        <span class="small muted" id="wallet-status" data-i18n="notConnected">Not connected.</span>
       </p>
-      <button id="radar-save-chain" type="button" disabled title="Connect a wallet holding an Agent ID first.">Save criteria on-chain</button>
+      <button id="radar-save-chain" type="button" disabled title="Connect a wallet holding an Agent ID first." data-i18n="saveOnChain">Save criteria on-chain</button>
       <p class="small" id="save-status" role="status"></p>
 
       <div class="notice" id="alerts-note" hidden>
-        <strong>Browser alerts:</strong> <span id="alerts-status"></span>
-        This MVP has no server push — alerts only fire while this page is open and
+        <strong data-i18n="alertsTitle">Browser alerts:</strong> <span id="alerts-status"></span>
+        <span data-i18n="alertsText">This MVP has no server push — alerts only fire while this page is open and
         re-checks the index. New projects that match your criteria trigger one
-        browser notification each.
+        browser notification each.</span>
       </div>
 
       <p class="small muted" id="radar-count"></p>
@@ -104,37 +105,37 @@
   <!-- ============ 2. CHECK ============ -->
   <section id="tab-check" class="tab" role="tabpanel" aria-labelledby="tab-btn-check">
     <div class="panel">
-      <h2>Check — contract verification</h2>
-      <p class="muted">Paste a BSC contract address. Each source is checked independently;
+      <h2 data-i18n="checkTitle">Check — contract verification</h2>
+      <p class="muted" data-i18n="checkIntro">Paste a BSC contract address. Each source is checked independently;
         if a source fails it says so — a failed check is never shown as a pass.</p>
-      <label for="check-address">BSC contract address</label>
+      <label for="check-address" data-i18n="checkAddress">BSC contract address</label>
       <input type="text" id="check-address" placeholder="0x…" autocomplete="off" spellcheck="false">
-      <button id="check-run" type="button">Run checks</button>
-      <button id="check-use-sample" type="button" class="secondary">Use WBNB sample</button>
+      <button id="check-run" type="button" data-i18n="runChecks">Run checks</button>
+      <button id="check-use-sample" type="button" class="secondary" data-i18n="useSample">Use WBNB sample</button>
       <p class="small muted" id="check-error" role="alert"></p>
 
       <div id="check-results" hidden>
-        <h3>On-chain (BSC public RPC)</h3>
+        <h3 data-i18n="checkOnchain">On-chain (BSC public RPC)</h3>
         <div id="check-onchain"><p class="spinner">Waiting…</p></div>
 
-        <h3>Source verification (Sourcify)</h3>
+        <h3 data-i18n="checkSourcify">Source verification (Sourcify)</h3>
         <div id="check-sourcify"><p class="spinner">Waiting…</p></div>
 
-        <h3>Market (Dexscreener)</h3>
+        <h3 data-i18n="checkDex">Market (Dexscreener)</h3>
         <div id="check-dex"><p class="spinner">Waiting…</p></div>
 
-        <h3>Honeypot &amp; tax (Honeypot.is)</h3>
+        <h3 data-i18n="checkHoneypot">Honeypot &amp; tax (Honeypot.is)</h3>
         <div id="check-honeypot"><p class="spinner">Waiting…</p></div>
 
-        <h3>Duplicate-name / counterfeit warning</h3>
+        <h3 data-i18n="checkDupes">Duplicate-name / counterfeit warning</h3>
         <div id="check-duplicates"><p class="spinner">Waiting…</p></div>
       </div>
 
       <div class="notice warn">
-        <strong>Risk warning:</strong> a passing check does not mean a token is safe.
+        <span data-i18n-html="checkRisk"><strong>Risk warning:</strong> a passing check does not mean a token is safe.
         Contracts can change (tax switches, blacklists, upgradeable proxies), and
         thin liquidity can make a token unsellable. Never mint or buy on this screen
-        alone — use the Preview tab, and never spend more than you can afford to lose.
+        alone — use the Preview tab, and never spend more than you can afford to lose.</span>
       </div>
     </div>
   </section>
@@ -142,44 +143,44 @@
   <!-- ============ 3. PREVIEW ============ -->
   <section id="tab-preview" class="tab" role="tabpanel" aria-labelledby="tab-btn-preview">
     <div class="panel">
-      <h2>Preview — mint / sell estimate</h2>
+      <h2 data-i18n="previewTitle">Preview — mint / sell estimate</h2>
       <div class="notice danger">
-        <strong>Risk warning:</strong> this is a preview only. Prices move, gas is not
+        <span data-i18n-html="previewRisk"><strong>Risk warning:</strong> this is a preview only. Prices move, gas is not
         included in the total below, and a token with no live pool may be unsellable
         at any price. Web3 Radar never mints, buys, or sells for you — there is no
-        transaction button in this app.
+        transaction button in this app.</span>
       </div>
 
-      <label for="preview-address">Contract address (optional — fills checks from the Check tab)</label>
+      <label for="preview-address" data-i18n="previewAddress">Contract address (optional — fills checks from the Check tab)</label>
       <input type="text" id="preview-address" placeholder="0x…" autocomplete="off" spellcheck="false">
-      <label for="preview-amount">Amount (quantity)</label>
+      <label for="preview-amount" data-i18n="previewAmount">Amount (quantity)</label>
       <input type="number" id="preview-amount" min="0" step="any" value="1">
-      <label for="preview-price-bnb">Unit price (BNB)</label>
-      <input type="number" id="preview-price-bnb" min="0" step="any" placeholder="e.g. 0.001">
-      <button id="preview-calc" type="button">Calculate total</button>
-      <button id="preview-load-check" type="button" class="secondary">Load last Check result</button>
+      <label for="preview-price-bnb" data-i18n="previewPrice">Unit price (BNB)</label>
+      <input type="number" id="preview-price-bnb" min="0" step="any" placeholder="e.g. 0.001" data-i18n-ph="previewPricePh">
+      <button id="preview-calc" type="button" data-i18n="calcTotal">Calculate total</button>
+      <button id="preview-load-check" type="button" class="secondary" data-i18n="loadCheck">Load last Check result</button>
 
       <div id="preview-result" hidden>
-        <h3>Estimate</h3>
+        <h3 data-i18n="estimate">Estimate</h3>
         <dl class="kv">
-          <dt>Total</dt><dd id="preview-total-bnb">—</dd>
-          <dt>Total (USD)</dt><dd id="preview-total-usd">—</dd>
-          <dt>BNB price</dt><dd id="preview-bnb-price">—</dd>
+          <dt data-i18n="total">Total</dt><dd id="preview-total-bnb">—</dd>
+          <dt data-i18n="totalUsd">Total (USD)</dt><dd id="preview-total-usd">—</dd>
+          <dt data-i18n="bnbPrice">BNB price</dt><dd id="preview-bnb-price">—</dd>
         </dl>
-        <p class="small muted">Gas fees are not included. USD uses the live BNB price from
+        <p class="small muted" data-i18n="gasNote">Gas fees are not included. USD uses the live BNB price from
           CoinGecko; if that call fails the USD line says so instead of guessing.</p>
       </div>
 
-      <h3>Pre-flight checklist</h3>
-      <p class="muted small">Tick each box only if you have verified it. "READY" appears only
+      <h3 data-i18n="checklistTitle">Pre-flight checklist</h3>
+      <p class="muted small" data-i18n-html="checklistIntro">Tick each box only if you have verified it. "READY" appears only
         when every box is ticked <em>and</em> the Check tab data agrees.</p>
-      <div class="check-row"><input type="checkbox" id="pv-verified"><label for="pv-verified">Contract source is verified</label></div>
-      <div class="check-row"><input type="checkbox" id="pv-tax"><label for="pv-tax">Buy/sell tax is acceptable (each ≤ 5%)</label></div>
-      <div class="check-row"><input type="checkbox" id="pv-honeypot"><label for="pv-honeypot">Not a honeypot (can sell)</label></div>
-      <div class="check-row"><input type="checkbox" id="pv-liquidity"><label for="pv-liquidity">Live pool with liquidity ≥ $1,000</label></div>
+      <div class="check-row"><input type="checkbox" id="pv-verified"><label for="pv-verified" data-i18n="pvVerified">Contract source is verified</label></div>
+      <div class="check-row"><input type="checkbox" id="pv-tax"><label for="pv-tax" data-i18n="pvTax">Buy/sell tax is acceptable (each ≤ 5%)</label></div>
+      <div class="check-row"><input type="checkbox" id="pv-honeypot"><label for="pv-honeypot" data-i18n="pvHoneypot">Not a honeypot (can sell)</label></div>
+      <div class="check-row"><input type="checkbox" id="pv-liquidity"><label for="pv-liquidity" data-i18n="pvLiquidity">Live pool with liquidity ≥ $1,000</label></div>
 
-      <div id="preview-verdict" class="verdict not-ready">NOT READY — run the Check tab first, then tick every box.</div>
-      <p class="small muted">No mint, buy, or sell button exists in this MVP. If everything is
+      <div id="preview-verdict" class="verdict not-ready" data-i18n="verdictNotReady">NOT READY — run the Check tab first, then tick every box.</div>
+      <p class="small muted" data-i18n="previewNote">No mint, buy, or sell button exists in this MVP. If everything is
         green, you execute the trade yourself in your own wallet — this app never touches your funds.</p>
     </div>
   </section>
@@ -187,19 +188,19 @@
   <!-- ============ 4. VAULT ============ -->
   <section id="tab-vault" class="tab" role="tabpanel" aria-labelledby="tab-btn-vault">
     <div class="panel">
-      <h2>Vault — your holdings (seeded, read-only)</h2>
-      <p class="muted">Seeded from the owner's real holdings as of 2026-11-30. No wallet is
+      <h2 data-i18n="vaultTitle">Vault — your holdings (seeded, read-only)</h2>
+      <p class="muted" data-i18n-html="vaultIntro">Seeded from the owner's real holdings as of 2026-11-30. No wallet is
         connected and nothing here is live account data — values are labelled
         <strong>last-known</strong> unless a live price was just fetched from Dexscreener.
         Read-only: nothing can be listed, sold, or moved from this page.</p>
-      <label for="vault-filter">Filter by type</label>
+      <label for="vault-filter" data-i18n="vaultFilter">Filter by type</label>
       <select id="vault-filter">
-        <option value="all">All holdings</option>
-        <option value="nft">NFTs</option>
-        <option value="token">Tokens</option>
-        <option value="staked">Staked</option>
+        <option value="all" data-i18n="vaultAll">All holdings</option>
+        <option value="nft" data-i18n="vaultNft">NFTs</option>
+        <option value="token" data-i18n="vaultToken">Tokens</option>
+        <option value="staked" data-i18n="vaultStaked">Staked</option>
       </select>
-      <button id="vault-refresh-prices" type="button" class="secondary">Refresh live prices</button>
+      <button id="vault-refresh-prices" type="button" class="secondary" data-i18n="vaultRefresh">Refresh live prices</button>
       <p class="small muted" id="vault-note"></p>
       <div id="vault-list"></div>
     </div>
@@ -208,7 +209,7 @@
 </main>
 
 <footer>
-  <p>Web3 Radar MVP — static site, no backend, no sign-in, no wallet connection, no transactions.
+  <p data-i18n-html="footer">Web3 Radar MVP — static site, no backend, no sign-in, no wallet connection, no transactions.
     Data sources: MINTS index, BSC public RPC, Sourcify, Dexscreener, Honeypot.is, CoinGecko (all keyless).
     Seeded Vault values are last-known figures from 2026-11-30, not live quotes.
     Not financial advice. See <a href="README.md">README.md</a> for what is placeholder or disabled and why.</p>
