@@ -119,7 +119,7 @@ const I18N = {
     vaultStaked: "Staked",
     vaultRefresh: "Refresh live prices",
     vaultLiveTitle: "Your wallet — live balances",
-    vaultLiveIntro: "Read from BSC mainnet for {addr}. Only tokens in the checked list are shown. NFTs are counted per collection below — token IDs need an indexer lookup and are not shown.",
+    vaultLiveIntro: "Read from BSC mainnet for {addr}. Tokens in the checked list are shown — popular tokens plus every token project in the MINTS index, so a new token mint listed there appears automatically. NFTs are counted per collection below — token IDs need an indexer lookup and are not shown.",
     vaultLiveLoading: "Reading your wallet balances…",
     vaultLiveEmpty: "No balances found in the checked token list (BNB is 0 too).",
     vaultLiveError: "Could not read wallet balances — the BSC public RPC did not answer. The seeded demo list below is unaffected.",
@@ -199,7 +199,7 @@ const I18N = {
     vaultStaked: "Đã stake",
     vaultRefresh: "Tải lại giá trực tiếp",
     vaultLiveTitle: "Ví của bạn — số dư trực tiếp",
-    vaultLiveIntro: "Đọc từ BSC mainnet cho {addr}. Chỉ hiện các token trong danh sách kiểm tra. NFT được đếm theo bộ sưu tập bên dưới — số hiệu token cần tra cứu riêng nên chưa hiện.",
+    vaultLiveIntro: "Đọc từ BSC mainnet cho {addr}. Chỉ hiện các token trong danh sách kiểm tra — token phổ biến cộng mọi dự án token trong MINTS index, nên token mới nào được liệt kê ở đó sẽ tự hiện. NFT được đếm theo bộ sưu tập bên dưới — số hiệu token cần tra cứu riêng nên chưa hiện.",
     vaultLiveLoading: "Đang đọc số dư ví của bạn…",
     vaultLiveEmpty: "Không thấy số dư nào trong danh sách token đã kiểm tra (cả BNB cũng 0).",
     vaultLiveError: "Không đọc được số dư ví — BSC public RPC không trả lời. Danh sách mẫu phía dưới không bị ảnh hưởng.",
@@ -929,6 +929,17 @@ const LIVE_TOKENS = [
 ];
 const DECIMALS_SELECTOR = "0x313ce567"; // decimals()
 
+/* MINTS index projects: prefer the already-loaded Radar list, else fetch
+ * once and cache, so the token and NFT checks share one fetch. */
+let cachedIndexProjects = null;
+async function getIndexProjects() {
+  if (radarProjects.length) return radarProjects;
+  if (cachedIndexProjects) return cachedIndexProjects;
+  const r = await fetchJson(RADAR_CONFIG.MINTS_INDEX_URL, 15000);
+  cachedIndexProjects = (r.ok && r.json) ? [...(r.json.featured || []), ...(r.json.projects || [])] : [];
+  return cachedIndexProjects;
+}
+
 function fmtBig(raw, decimals) {
   // raw: BigInt. Decimal string, max 4 places, trailing zeros trimmed.
   const neg = raw < 0n; if (neg) raw = -raw;
@@ -953,9 +964,26 @@ async function loadLiveVault() {
     const bnb = await bscRpc("eth_getBalance", [addr, "latest"]);
     if (bnb.ok) {
       const v = BigInt(bnb.result);
-      if (v > 0n) rows.push({ symbol: "BNB", amount: fmtBig(v, 18) });
+      if (v > 0n) rows.push({ label: "BNB", amount: fmtBig(v, 18) });
     } else anyError = true;
-    const results = await Promise.all(LIVE_TOKENS.map(async (tok) => {
+    // Checked tokens = curated popular tokens + every ERC-20 token project
+    // in the MINTS index, so a new token mint listed in the index is picked
+    // up automatically on the next load. A token outside the index is not
+    // seen — that needs an indexer API key.
+    const tokenEntries = [];
+    const seenTok = new Set();
+    const addTok = (label, address) => {
+      if (!label || !address) return;
+      const lc = address.toLowerCase();
+      if (seenTok.has(lc)) return;
+      seenTok.add(lc);
+      tokenEntries.push({ label, address });
+    };
+    LIVE_TOKENS.forEach((t) => addTok(t.symbol, t.address));
+    const idx = await getIndexProjects();
+    idx.filter((p) => p.kind === "token" && p.standard === "ERC-20")
+      .forEach((p) => addTok(p.name, p.contract));
+    const results = await Promise.all(tokenEntries.map(async (tok) => {
       try {
         const [bal, dec] = await Promise.all([
           rpcEthCall(tok.address, encodeBalanceOf(addr)),
@@ -964,7 +992,7 @@ async function loadLiveVault() {
         if (!bal.ok || !dec.ok) return null;
         const raw = BigInt(bal.result);
         if (raw === 0n) return null;
-        return { symbol: tok.symbol, amount: fmtBig(raw, Number(BigInt(dec.result))) };
+        return { label: tok.label, amount: fmtBig(raw, Number(BigInt(dec.result))) };
       } catch (e) { return null; }
     }));
     results.forEach((r) => { if (r) rows.push(r); });
@@ -1013,13 +1041,7 @@ async function loadLiveNfts(addr) {
     entries.push({ name, contract });
   };
   // 1) MINTS index ERC-721 NFT contracts (already loaded for Radar, else fetch).
-  let list = radarProjects;
-  if (!list.length) {
-    const r = await fetchJson(RADAR_CONFIG.MINTS_INDEX_URL, 15000);
-    if (r.ok && r.json) {
-      list = [...(r.json.featured || []), ...(r.json.projects || [])];
-    }
-  }
+  const list = await getIndexProjects();
   list.filter((p) => p.kind === "nft" && p.standard === "ERC-721")
     .forEach((p) => add(p.name, p.contract));
   // 2) Known Agent ID mint contracts not always in the index.
@@ -1048,7 +1070,7 @@ function renderLiveVault() {
     '<p class="small muted">' + esc(tr("vaultLiveIntro").replace("{addr}", shortAddr(s.address))) + '</p>';
   if (s.rows.length) {
     html += '<dl class="kv">' + s.rows.map((r) =>
-      '<dt>' + esc(r.symbol) + '</dt><dd><strong>' + esc(r.amount) + '</strong></dd>').join("") + '</dl>';
+      '<dt>' + esc(r.label) + '</dt><dd><strong>' + esc(r.amount) + '</strong></dd>').join("") + '</dl>';
   } else if (s.error) {
     html += '<p class="small"><span class="status-unknown">' + esc(tr("vaultLiveError")) + '</span></p>';
   } else {
