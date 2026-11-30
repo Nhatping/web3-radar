@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web3 Radar — BSC mint scanner, contract check, preview &amp; vault</title>
+<meta name="description" content="Web3 Radar (MVP): scan new BSC mints, verify contracts, preview a mint/sale, and track a seeded portfolio. Preview-only — no wallet, no transactions.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="app-header">
+  <h1>WEB3 RADAR<span class="dot">_</span></h1>
+  <p>Scan new BSC mints. Verify contracts. Preview before you mint or sell. Track what you hold.</p>
+  <div class="pill-row">
+    <span class="pill accent">BSC-ONLY MVP</span>
+    <span class="pill">PREVIEW-ONLY — NO WALLET, NO TRANSACTIONS</span>
+    <span class="pill">BINANCE AGENT ID HACKATHON</span>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Web3 Radar sections">
+  <button id="tab-btn-radar" class="active" role="tab" aria-selected="true" data-tab="radar">Radar</button>
+  <button id="tab-btn-check" role="tab" aria-selected="false" data-tab="check">Check</button>
+  <button id="tab-btn-preview" role="tab" aria-selected="false" data-tab="preview">Preview</button>
+  <button id="tab-btn-vault" role="tab" aria-selected="false" data-tab="vault">Vault</button>
+</nav>
+
+<main>
+
+  <!-- ============ 1. RADAR ============ -->
+  <section id="tab-radar" class="tab active" role="tabpanel" aria-labelledby="tab-btn-radar">
+    <div class="panel">
+      <h2>Radar — new projects</h2>
+      <p class="muted">Source: MINTS index of Binance Agent ID free mints on BNB Chain
+        (<a href="https://mints-bnb.pages.dev" target="_blank" rel="noopener">mints-bnb.pages.dev</a>).
+        The index is BSC-only today, so the chain filter below only affects BSC listings for now.
+        <span id="radar-updated" class="mono small"></span></p>
+
+      <h3>Your criteria (filter locally)</h3>
+      <div class="check-row">
+        <input type="checkbox" id="crit-free-only">
+        <label for="crit-free-only">Free only (free mint, gas only)</label>
+      </div>
+      <label for="crit-max-fee">Max fee (USD) — leave empty for no limit</label>
+      <input type="number" id="crit-max-fee" min="0" step="0.01" placeholder="e.g. 4">
+      <label>Chains</label>
+      <div class="chain-row" id="crit-chains">
+        <span class="check-row"><input type="checkbox" id="chain-bsc" value="1" checked><label for="chain-bsc">BSC</label></span>
+        <span class="check-row"><input type="checkbox" id="chain-eth" value="2"><label for="chain-eth">Ethereum</label></span>
+        <span class="check-row"><input type="checkbox" id="chain-sol" value="4"><label for="chain-sol">Solana</label></span>
+        <span class="check-row"><input type="checkbox" id="chain-base" value="8"><label for="chain-base">Base</label></span>
+        <span class="check-row"><input type="checkbox" id="chain-rh" value="16"><label for="chain-rh">Robinhood</label></span>
+      </div>
+      <div class="check-row">
+        <input type="checkbox" id="crit-hide-soldout" checked>
+        <label for="crit-hide-soldout">Hide sold-out projects</label>
+      </div>
+      <button id="radar-apply" type="button">Apply filter</button>
+      <button id="radar-refresh" type="button" class="secondary">Refresh index</button>
+      <button id="radar-alerts" type="button" class="secondary">Enable alerts</button>
+
+      <div class="notice">
+        <strong>On-chain save — not available in this MVP build.</strong>
+        Saving these criteria on-chain needs the deployed RadarRegistry contract plus a
+        wallet connection. The contract is not deployed yet (testnet deploy is next),
+        and this build has no wallet code at all, so the save button below is disabled
+        on purpose. Your criteria are stored locally in this browser only.
+        <br><span class="small muted">Contract (placeholder until deploy):
+        <span class="mono" id="contract-address-note">testnet 0x... / mainnet 0x...</span></span>
+      </div>
+      <button id="radar-save-chain" type="button" disabled title="Disabled: RadarRegistry is not deployed yet and this MVP has no wallet connection.">Save criteria on-chain (disabled)</button>
+
+      <div class="notice" id="alerts-note" hidden>
+        <strong>Browser alerts:</strong> <span id="alerts-status"></span>
+        This MVP has no server push — alerts only fire while this page is open and
+        re-checks the index. New projects that match your criteria trigger one
+        browser notification each.
+      </div>
+
+      <p class="small muted" id="radar-count"></p>
+      <div id="radar-list"><p class="spinner">Loading MINTS index…</p></div>
+    </div>
+  </section>
+
+  <!-- ============ 2. CHECK ============ -->
+  <section id="tab-check" class="tab" role="tabpanel" aria-labelledby="tab-btn-check">
+    <div class="panel">
+      <h2>Check — contract verification</h2>
+      <p class="muted">Paste a BSC contract address. Each source is checked independently;
+        if a source fails it says so — a failed check is never shown as a pass.</p>
+      <label for="check-address">BSC contract address</label>
+      <input type="text" id="check-address" placeholder="0x…" autocomplete="off" spellcheck="false">
+      <button id="check-run" type="button">Run checks</button>
+      <button id="check-use-sample" type="button" class="secondary">Use WBNB sample</button>
+      <p class="small muted" id="check-error" role="alert"></p>
+
+      <div id="check-results" hidden>
+        <h3>On-chain (BSC public RPC)</h3>
+        <div id="check-onchain"><p class="spinner">Waiting…</p></div>
+
+        <h3>Source verification (Sourcify)</h3>
+        <div id="check-sourcify"><p class="spinner">Waiting…</p></div>
+
+        <h3>Market (Dexscreener)</h3>
+        <div id="check-dex"><p class="spinner">Waiting…</p></div>
+
+        <h3>Honeypot &amp; tax (Honeypot.is)</h3>
+        <div id="check-honeypot"><p class="spinner">Waiting…</p></div>
+
+        <h3>Duplicate-name / counterfeit warning</h3>
+        <div id="check-duplicates"><p class="spinner">Waiting…</p></div>
+      </div>
+
+      <div class="notice warn">
+        <strong>Risk warning:</strong> a passing check does not mean a token is safe.
+        Contracts can change (tax switches, blacklists, upgradeable proxies), and
+        thin liquidity can make a token unsellable. Never mint or buy on this screen
+        alone — use the Preview tab, and never spend more than you can afford to lose.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. PREVIEW ============ -->
+  <section id="tab-preview" class="tab" role="tabpanel" aria-labelledby="tab-btn-preview">
+    <div class="panel">
+      <h2>Preview — mint / sell estimate</h2>
+      <div class="notice danger">
+        <strong>Risk warning:</strong> this is a preview only. Prices move, gas is not
+        included in the total below, and a token with no live pool may be unsellable
+        at any price. Web3 Radar never mints, buys, or sells for you — there is no
+        transaction button in this app.
+      </div>
+
+      <label for="preview-address">Contract address (optional — fills checks from the Check tab)</label>
+      <input type="text" id="preview-address" placeholder="0x…" autocomplete="off" spellcheck="false">
+      <label for="preview-amount">Amount (quantity)</label>
+      <input type="number" id="preview-amount" min="0" step="any" value="1">
+      <label for="preview-price-bnb">Unit price (BNB)</label>
+      <input type="number" id="preview-price-bnb" min="0" step="any" placeholder="e.g. 0.001">
+      <button id="preview-calc" type="button">Calculate total</button>
+      <button id="preview-load-check" type="button" class="secondary">Load last Check result</button>
+
+      <div id="preview-result" hidden>
+        <h3>Estimate</h3>
+        <dl class="kv">
+          <dt>Total</dt><dd id="preview-total-bnb">—</dd>
+          <dt>Total (USD)</dt><dd id="preview-total-usd">—</dd>
+          <dt>BNB price</dt><dd id="preview-bnb-price">—</dd>
+        </dl>
+        <p class="small muted">Gas fees are not included. USD uses the live BNB price from
+          CoinGecko; if that call fails the USD line says so instead of guessing.</p>
+      </div>
+
+      <h3>Pre-flight checklist</h3>
+      <p class="muted small">Tick each box only if you have verified it. "READY" appears only
+        when every box is ticked <em>and</em> the Check tab data agrees.</p>
+      <div class="check-row"><input type="checkbox" id="pv-verified"><label for="pv-verified">Contract source is verified</label></div>
+      <div class="check-row"><input type="checkbox" id="pv-tax"><label for="pv-tax">Buy/sell tax is acceptable (each ≤ 5%)</label></div>
+      <div class="check-row"><input type="checkbox" id="pv-honeypot"><label for="pv-honeypot">Not a honeypot (can sell)</label></div>
+      <div class="check-row"><input type="checkbox" id="pv-liquidity"><label for="pv-liquidity">Live pool with liquidity ≥ $1,000</label></div>
+
+      <div id="preview-verdict" class="verdict not-ready">NOT READY — run the Check tab first, then tick every box.</div>
+      <p class="small muted">No mint, buy, or sell button exists in this MVP. If everything is
+        green, you execute the trade yourself in your own wallet — this app never touches your funds.</p>
+    </div>
+  </section>
+
+  <!-- ============ 4. VAULT ============ -->
+  <section id="tab-vault" class="tab" role="tabpanel" aria-labelledby="tab-btn-vault">
+    <div class="panel">
+      <h2>Vault — your holdings (seeded, read-only)</h2>
+      <p class="muted">Seeded from the owner's real holdings as of 2026-11-30. No wallet is
+        connected and nothing here is live account data — values are labelled
+        <strong>last-known</strong> unless a live price was just fetched from Dexscreener.
+        Read-only: nothing can be listed, sold, or moved from this page.</p>
+      <label for="vault-filter">Filter by type</label>
+      <select id="vault-filter">
+        <option value="all">All holdings</option>
+        <option value="nft">NFTs</option>
+        <option value="token">Tokens</option>
+        <option value="staked">Staked</option>
+      </select>
+      <button id="vault-refresh-prices" type="button" class="secondary">Refresh live prices</button>
+      <p class="small muted" id="vault-note"></p>
+      <div id="vault-list"></div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <p>Web3 Radar MVP — static site, no backend, no sign-in, no wallet connection, no transactions.
+    Data sources: MINTS index, BSC public RPC, Sourcify, Dexscreener, Honeypot.is, CoinGecko (all keyless).
+    Seeded Vault values are last-known figures from 2026-11-30, not live quotes.
+    Not financial advice. See <a href="README.md">README.md</a> for what is placeholder or disabled and why.</p>
+</footer>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
