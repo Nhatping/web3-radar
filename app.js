@@ -110,8 +110,8 @@ const I18N = {
     pvLiquidity: "Live pool with liquidity ≥ $1,000",
     verdictNotReady: "NOT READY — run the Check tab first, then tick every box.",
     previewNote: "No mint, buy, or sell button exists in this MVP. If everything is green, you execute the trade yourself in your own wallet — this app never touches your funds.",
-    vaultTitle: "Vault — your holdings (seeded, read-only)",
-    vaultIntro: "Seeded from the owner's real holdings as of 2026-11-30. No wallet is connected and nothing here is live account data — values are labelled <strong>last-known</strong> unless a live price was just fetched from Dexscreener. Read-only: nothing can be listed, sold, or moved from this page. When a wallet is connected, its live BNB and token balances appear above the seeded list.",
+    vaultTitle: "Vault — sample holdings (demo, read-only)",
+    vaultIntro: "Sample data for demonstration only — nothing here is a real holding. Connect a wallet to see your own live BNB and token balances above. Read-only: nothing can be listed, sold, or moved from this page.",
     vaultFilter: "Filter by type",
     vaultAll: "All holdings",
     vaultNft: "NFTs",
@@ -123,7 +123,7 @@ const I18N = {
     vaultLiveLoading: "Reading your wallet balances…",
     vaultLiveEmpty: "No balances found in the checked token list (BNB is 0 too).",
     vaultLiveError: "Could not read wallet balances — the BSC public RPC did not answer. The seeded demo list below is unaffected.",
-    footer: "Web3 Radar MVP — static site, no backend, no sign-in, no wallet connection, no transactions. Data sources: MINTS index, BSC public RPC, Sourcify, Dexscreener, Honeypot.is, CoinGecko (all keyless). Seeded Vault values are last-known figures from 2026-11-30, not live quotes. Not financial advice. See <a href=\"README.md\">README.md</a> for what is placeholder or disabled and why.",
+    footer: "Web3 Radar MVP — static site, no backend, no sign-in, no wallet connection, no transactions. Data sources: MINTS index, BSC public RPC, Sourcify, Dexscreener, Honeypot.is, CoinGecko (all keyless). Vault demo entries are sample data, not real holdings; live balances appear only for a connected wallet. Not financial advice. See <a href=\"README.md\">README.md</a> for what is placeholder or disabled and why.",
   },
   vi: {
     tagline: "Quét mint mới trên BSC. Kiểm tra hợp đồng. Xem trước khi mint hoặc bán. Theo dõi những gì bạn đang giữ.",
@@ -186,8 +186,8 @@ const I18N = {
     pvLiquidity: "Có pool đang chạy, thanh khoản ≥ $1.000",
     verdictNotReady: "CHƯA SẴN SÀNG — chạy tab Check trước, rồi tick đủ mọi ô.",
     previewNote: "Trong MVP này không có nút mint, mua hay bán. Nếu mọi thứ đều xanh, bạn tự thực hiện giao dịch trong ví của mình — app này không bao giờ chạm vào tiền của bạn.",
-    vaultTitle: "Vault — tài sản của bạn (mẫu có sẵn, chỉ đọc)",
-    vaultIntro: "Lấy từ tài sản thật của chủ sở hữu tính đến 30/11/2026. Không có ví nào được kết nối và đây không phải dữ liệu tài khoản trực tiếp — các giá trị được ghi là <strong>last-known</strong> trừ khi vừa lấy giá trực tiếp từ Dexscreener. Chỉ đọc: không thể list, bán hay chuyển gì từ trang này. Khi đã kết nối ví, số dư BNB và token trực tiếp của ví đó sẽ hiện phía trên danh sách mẫu.",
+    vaultTitle: "Vault — tài sản mẫu (demo, chỉ đọc)",
+    vaultIntro: "Dữ liệu mẫu để minh họa — không có món nào là tài sản thật. Kết nối ví để xem số dư BNB và token trực tiếp của bạn phía trên. Chỉ đọc: không thể list, bán hay chuyển gì từ trang này.",
     vaultFilter: "Lọc theo loại",
     vaultAll: "Tất cả",
     vaultNft: "NFT",
@@ -199,7 +199,7 @@ const I18N = {
     vaultLiveLoading: "Đang đọc số dư ví của bạn…",
     vaultLiveEmpty: "Không thấy số dư nào trong danh sách token đã kiểm tra (cả BNB cũng 0).",
     vaultLiveError: "Không đọc được số dư ví — BSC public RPC không trả lời. Danh sách mẫu phía dưới không bị ảnh hưởng.",
-    footer: "Web3 Radar MVP — trang tĩnh, không backend, không đăng nhập, không kết nối ví, không giao dịch. Nguồn dữ liệu: MINTS index, BSC public RPC, Sourcify, Dexscreener, Honeypot.is, CoinGecko (đều không cần key). Giá trị Vault mẫu là số liệu last-known từ 30/11/2026, không phải giá trực tiếp. Không phải lời khuyên tài chính. Xem <a href=\"README.md\">README.md</a> để biết phần nào là mẫu hoặc đã tắt và tại sao.",
+    footer: "Web3 Radar MVP — trang tĩnh, không backend, không đăng nhập, không kết nối ví, không giao dịch. Nguồn dữ liệu: MINTS index, BSC public RPC, Sourcify, Dexscreener, Honeypot.is, CoinGecko (đều không cần key). Các mục Vault mẫu là dữ liệu minh họa, không phải tài sản thật; số dư trực tiếp chỉ hiện khi đã kết nối ví. Không phải lời khuyên tài chính. Xem <a href=\"README.md\">README.md</a> để biết phần nào là mẫu hoặc đã tắt và tại sao.",
   },
 };
 
@@ -824,49 +824,44 @@ $("preview-address").addEventListener("input", updatePreviewVerdict);
 
 /* ---------- 4. VAULT (seeded, read-only) ---------- */
 
-/* Seeded from the owner's real holdings, as of 2026-11-30 (see README).
- * Every value is labelled last-known unless a live Dexscreener price was
- * fetched this session. No wallet is connected; nothing here is live account data. */
+/* Seeded with generic SAMPLE data for demonstration only — nothing here is
+ * a real holding. A connected wallet's own live balances appear above this
+ * list (see loadLiveVault). No wallet is connected; nothing here is live
+ * account data. */
 const VAULT_SEED = [
-  { id: "colo-2813", group: "nft", project: "COLO", name: "COLO #2813",
-    detail: "Minted 2026-10-29.", status: "Listed", listing: "0.5 BNCB",
-    floor: "—", note: "Listed 2026-10-30 at 0.5 BNCB (net 0.495 after fee).", tokenContract: null },
-  { id: "stonk-15", group: "nft", project: "Stonk", name: "Stonk BSA #15",
-    detail: "Stonk Agents public slot.", status: "Listed", listing: "5 USDT",
-    floor: "—", note: "Listed at 5 USDT.", tokenContract: null },
-  { id: "hash-307", group: "nft", project: "Hashstone", name: "Hashstone #307 (Uncommon)",
-    detail: "1,827 $ATOMS slot, unmined.", status: "Listed", listing: "0.01 USDT",
-    floor: "—", note: "Listed 2026-10-31 at 0.01 USDT.", tokenContract: null },
-  { id: "hash-7466", group: "nft", project: "Hashstone", name: "Hashstone #7466 (Common)",
-    detail: "1,049 $ATOMS slot, unmined.", status: "Listed", listing: "0.01 USDT",
-    floor: "—", note: "Listed 2026-10-31 at 0.01 USDT.", tokenContract: null },
-  { id: "alien-2878", group: "nft", project: "AlienID", name: "AlienID #2878",
-    detail: "Free mint 2026-10-29.", status: "Listed", listing: "0.001 BNB",
-    floor: "Market floor 0.001 BNB (last-known 2026-11-14)", note: "AlienMarket fee 3%. Unsold.", tokenContract: null },
-  { id: "alien-2970", group: "nft", project: "AlienID", name: "AlienID #2970",
-    detail: "Free mint 2026-10-29.", status: "Listed", listing: "0.001 BNB",
-    floor: "Market floor 0.001 BNB (last-known 2026-11-14)", note: "AlienMarket fee 3%. Unsold.", tokenContract: null },
-  { id: "antopia-salt", group: "nft", project: "Antopia", name: "Salt Tide card — variant 14 (Pirate Captain)",
-    detail: "Opened from pack #1606 on 2026-11-23.", status: "Unlisted", listing: "—",
-    floor: "Card floor 65,000 ANTZ (last-known 2026-11-28); Salt Tide #5750 listed at 999,999 ANTZ",
-    note: "Pack opening also gave 5,000 ANTZ. $ANTZ has no verified pool/price — listing for ANTZ does not cash out to $ yet.",
-    tokenContract: "0x73BAcE4461E9bFD686E73994a91Dd1e4c01Ad6C9", tokenSymbol: "ANTZ" },
-  { id: "antz-balance", group: "token", project: "Antopia", name: "$ANTZ balance — 5,000 ANTZ",
-    detail: "From opening pack #1606.", status: "Held — no verified pool/price", listing: "—",
-    floor: "—", note: "$ANTZ has no verified pool or price; value in $ is unknown, not zero by assumption.",
-    tokenContract: "0x73BAcE4461E9bFD686E73994a91Dd1e4c01Ad6C9", tokenSymbol: "ANTZ" },
-  { id: "triforge-1138", group: "nft", project: "TRIFORGE", name: "Forge Key #1138",
-    detail: "Free mint 2026-11-29.", status: "Claim pending — pool opens 2026-12-02 09:01 +07", listing: "—",
-    floor: "—", note: "Each key claims 25,000,000 TRIFORGE. Unsellable until the pool opens.",
-    tokenContract: "0xC73ddcd3A25fD576F1e10B6e755f04C9fBDF51dd", tokenSymbol: "TRIFORGE" },
-  { id: "panda-3010", group: "staked", project: "Agent Panda", name: "Agent Panda #3010 (staked)",
-    detail: "Staked 2026-11-06, no lockup.", status: "Staked", listing: "—",
-    floor: "—", note: "Earns with #3030, about 1,000 APANDA/day combined. Pending 23,531.26 APANDA (last-known 2026-11-30). No trading pool yet — APANDA not sellable.",
-    tokenContract: "0x5ee7730164796a353ff7e8f5f8d7d9d2679f7e40", tokenSymbol: "APANDA" },
-  { id: "panda-3030", group: "staked", project: "Agent Panda", name: "Agent Panda #3030 (staked)",
-    detail: "Staked 2026-11-06, no lockup.", status: "Staked", listing: "—",
-    floor: "—", note: "Earns with #3010, about 1,000 APANDA/day combined. Pending 23,531.26 APANDA (last-known 2026-11-30). No trading pool yet — APANDA not sellable.",
-    tokenContract: "0x5ee7730164796a353ff7e8f5f8d7d9d2679f7e40", tokenSymbol: "APANDA" }
+  { id: "sample-nft-1", group: "nft", project: "Demo", name: "Sample NFT #101",
+    detail: "Sample entry — not a real holding.", status: "Unlisted", listing: "—",
+    floor: "—", note: "Sample data for demonstration only.", tokenContract: null },
+  { id: "sample-nft-2", group: "nft", project: "Demo", name: "Sample NFT #202",
+    detail: "Sample entry — not a real holding.", status: "Listed", listing: "0.01 BNB",
+    floor: "—", note: "Sample data for demonstration only.", tokenContract: null },
+  { id: "sample-nft-3", group: "nft", project: "Demo", name: "Sample NFT #303",
+    detail: "Sample entry — not a real holding.", status: "Unlisted", listing: "—",
+    floor: "—", note: "Sample data for demonstration only.", tokenContract: null },
+  { id: "sample-nft-4", group: "nft", project: "Demo", name: "Sample NFT #404",
+    detail: "Sample entry — not a real holding.", status: "Listed", listing: "5 USDT",
+    floor: "—", note: "Sample data for demonstration only.", tokenContract: null },
+  { id: "sample-nft-5", group: "nft", project: "Demo", name: "Sample NFT #505",
+    detail: "Sample entry — not a real holding.", status: "Unlisted", listing: "—",
+    floor: "—", note: "Sample data for demonstration only.", tokenContract: null },
+  { id: "sample-nft-6", group: "nft", project: "Demo", name: "Sample NFT #606",
+    detail: "Sample entry — not a real holding.", status: "Unlisted", listing: "—",
+    floor: "—", note: "Sample data for demonstration only.", tokenContract: null },
+  { id: "sample-nft-7", group: "nft", project: "Demo", name: "Sample NFT #707",
+    detail: "Sample entry — not a real holding.", status: "Listed", listing: "0.001 BNB",
+    floor: "—", note: "Sample data for demonstration only.", tokenContract: null },
+  { id: "sample-token-1", group: "token", project: "Demo", name: "Sample Token — 1,000 SMT",
+    detail: "Sample token balance.", status: "Held", listing: "—",
+    floor: "—", note: "Sample data for demonstration only.", tokenContract: null },
+  { id: "sample-token-2", group: "token", project: "Demo", name: "Sample Token — 250 SMT",
+    detail: "Sample token balance.", status: "Held", listing: "—",
+    floor: "—", note: "Sample data for demonstration only.", tokenContract: null },
+  { id: "sample-staked-1", group: "staked", project: "Demo", name: "Sample NFT #808 (staked)",
+    detail: "Sample staked entry.", status: "Staked", listing: "—",
+    floor: "—", note: "Sample data for demonstration only.", tokenContract: null },
+  { id: "sample-staked-2", group: "staked", project: "Demo", name: "Sample NFT #909 (staked)",
+    detail: "Sample staked entry.", status: "Staked", listing: "—",
+    floor: "—", note: "Sample data for demonstration only.", tokenContract: null }
 ];
 
 const vaultLive = {}; // tokenContract (lowercase) -> {priceUsd, liquidityUsd, fetchedAt} | {none:true}
@@ -890,7 +885,7 @@ function vaultCard(item) {
     '<div class="meta">' + esc(item.project) + ' · ' + esc(item.detail) + '</div>' +
     '<dl class="kv" style="margin-top:8px">' +
     '<dt>Status</dt><dd>' + esc(item.status) + '</dd>' +
-    '<dt>Listing</dt><dd>' + esc(item.listing) + ' <span class="muted small">(last-known, seeded 2026-11-30)</span></dd>' +
+    '<dt>Listing</dt><dd>' + esc(item.listing) + ' <span class="muted small">(sample data)</span></dd>' +
     '<dt>Floor</dt><dd>' + esc(item.floor) + '</dd>' +
     '</dl>' + liveLine +
     '<p class="small muted">' + esc(item.note) + '</p>' +
