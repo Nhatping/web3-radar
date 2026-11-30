@@ -47,16 +47,12 @@ browser under `file://` — use a local server for full functionality.
   not a honeypot / liquidity ≥ $1,000) shows READY only when every box is
   ticked **and** the Check tab data agrees. There is no mint, buy, or sell
   button anywhere in the app. A risk warning is shown on this tab.
-- **Vault** — read-only portfolio seeded from the owner's real holdings as of
-  2026-11-30: COLO #2813 (listed 0.5 BNCB), Stonk BSA #15 (listed 5 USDT),
-  Hashstone #307 + #7466 (listed 0.01 USDT each), AlienID #2878 + #2970
-  (listed 0.001 BNB each), Antopia Salt Tide card (pack #1606 opened,
-  5,000 ANTZ), $ANTZ balance 5,000, TRIFORGE Forge Key #1138 (claims
-  25,000,000 TRIFORGE, pool opens 2026-12-02), Agent Panda #3010 + #3030
-  staked (~1,000 APANDA/day combined). Grouped NFT / token / staked, with a
-  type filter. "Refresh live prices" queries Dexscreener for the tokens that
-  have contracts (ANTZ, TRIFORGE, APANDA); anything without a live pool keeps
-  its seeded value labelled last-known. No wallet is connected.
+- **Vault** — read-only demo list with generic sample entries (11 items:
+  7 NFTs, 2 tokens, 2 staked). Nothing in it is a real holding. When a
+  wallet is connected, the Vault shows that wallet's live BNB + token
+  balances (curated list: USDT, WBNB, BUSD, CAKE, BTCB, SWARM, TRIFORGE,
+  ANTZ, APANDA) above the sample list, read via the BSC public RPC.
+  NFTs are not listed live — that needs an indexer API key (not configured).
 
 ## APIs called (all keyless, no sign-in)
 
@@ -92,8 +88,9 @@ browser under `file://` — use a local server for full functionality.
   with no parseable fee are shown and flagged "FEE UNKNOWN" rather than
   hidden. The index is BSC-only today, so the non-BSC chain boxes filter
   everything out until a multi-chain index exists.
-- **Vault values are seeded last-known figures (2026-11-30), not live
-  quotes,** except where a Dexscreener fetch just succeeded. Nothing in the
-  Vault is live account data.
+- **Vault demo entries are sample data, not real holdings.** Live balances
+  appear only for a connected wallet (BNB + curated tokens); NFTs need an
+  indexer API key. Nothing in the Vault is live account data unless a wallet
+  is connected.
 - **No prices are invented.** Every number shown comes from a live API call
   or is labelled seeded / last-known.
