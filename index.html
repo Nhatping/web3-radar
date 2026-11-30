@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Web3 Radar — BSC mint scanner, contract check, preview &amp; vault</title>
 <meta name="description" content="Web3 Radar (MVP): scan new BSC mints, verify contracts, preview a mint/sale, and track a seeded portfolio. Preview-only — no wallet, no transactions.">
-<link rel="stylesheet" href="style.css?v=20261130b">
+<link rel="stylesheet" href="style.css?v=20261130c">
 </head>
 <body>
 
@@ -68,6 +68,22 @@
       <div class="check-row">
         <input type="checkbox" id="crit-hide-soldout" checked>
         <label for="crit-hide-soldout" data-i18n="hideSoldOut">Hide sold-out projects</label>
+      </div>
+      <div class="check-row">
+        <input type="checkbox" id="crit-verified-only">
+        <label for="crit-verified-only" data-i18n="verifiedOnly">Only source-verified projects</label>
+      </div>
+      <div class="check-row">
+        <input type="checkbox" id="crit-low-risk-only">
+        <label for="crit-low-risk-only" data-i18n="lowRiskOnly">Only low-risk projects</label>
+      </div>
+      <div class="check-row">
+        <input type="checkbox" id="crit-fully-free">
+        <label for="crit-fully-free" data-i18n="fullyFree">Only fully free (no paid mints after the first)</label>
+      </div>
+      <div class="check-row">
+        <input type="checkbox" id="crit-has-website">
+        <label for="crit-has-website" data-i18n="hasWebsite">Only projects with a website</label>
       </div>
       <button id="radar-apply" type="button" data-i18n="applyFilter">Apply filter</button>
       <button id="radar-refresh" type="button" class="secondary" data-i18n="refreshIndex">Refresh index</button>
@@ -216,6 +232,6 @@
 </footer>
 
 <script src="config.js"></script>
-<script src="app.js?v=20261130b"></script>
+<script src="app.js?v=20261130c"></script>
 </body>
 </html>
