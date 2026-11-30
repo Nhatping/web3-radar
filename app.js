@@ -46,6 +46,177 @@ async function fetchText(url, timeoutMs = 15000) {
   }
 }
 
+/* ---------- language (VI / EN) ---------- */
+/* Static UI strings only. Live check results, errors and verdicts stay in English. */
+const I18N = {
+  en: {
+    tagline: "Scan new BSC mints. Verify contracts. Preview before you mint or sell. Track what you hold.",
+    guideTitle: "New here? Start here — 60 seconds",
+    guideIntro: "<b>No wallet needed to browse.</b> Radar, Check, Preview and Vault all work right away. Saving your criteria on-chain is optional, and only for Agent ID holders.",
+    guideStep1: "<b>Browse new mints</b> in Radar below, filtered by your criteria (free-only, max fee, chains).",
+    guideStep2: "<b>Paste any contract</b> in Check to verify it — source, tax, honeypot, liquidity — before you mint.",
+    guideStep3: "<b>Run Preview</b> before minting or selling, and track what you hold in Vault.",
+    guideStep4: "<b>Optional — save on-chain:</b> if you hold an Agent ID, click <b>Connect wallet</b> (in Radar) to store your criteria in the contract. Binance Agentic Wallet holders: your agent saves it for you, no browser wallet needed.",
+    guideDemo: "Watch the 60-second demo: <a href=\"demo-video.mp4\">demo-video.mp4</a> · No auto-trades, no approvals — this dApp never moves your funds.",
+    radarTitle: "Radar — new projects",
+    criteriaTitle: "Your criteria (filter locally)",
+    freeOnly: "Free only (free mint, gas only)",
+    maxFee: "Max fee (USD) — leave empty for no limit",
+    maxFeePh: "e.g. 4",
+    chains: "Chains",
+    hideSoldOut: "Hide sold-out projects",
+    applyFilter: "Apply filter",
+    refreshIndex: "Refresh index",
+    enableAlerts: "Enable alerts",
+    saveNotice: "<strong>On-chain save — optional, and only for Agent ID holders.</strong> Everything on this page works without a wallet. Saving writes your criteria to the RadarRegistry contract on BSC mainnet (address below). Nothing is sent without your confirmation in the wallet; the transaction only stores your criteria — no funds move. \"Hide sold-out\" stays local-only: the contract stores free-only, max fee and chains. Empty max fee is saved as 0, meaning no cap.",
+    connectWallet: "Connect wallet",
+    notConnected: "Not connected.",
+    saveOnChain: "Save criteria on-chain",
+    alertsTitle: "Browser alerts:",
+    alertsText: "This MVP has no server push — alerts only fire while this page is open and re-checks the index. New projects that match your criteria trigger one browser notification each.",
+    checkTitle: "Check — contract verification",
+    checkIntro: "Paste a BSC contract address. Each source is checked independently; if a source fails it says so — a failed check is never shown as a pass.",
+    checkAddress: "BSC contract address",
+    runChecks: "Run checks",
+    useSample: "Use WBNB sample",
+    checkOnchain: "On-chain (BSC public RPC)",
+    checkSourcify: "Source verification (Sourcify)",
+    checkDex: "Market (Dexscreener)",
+    checkHoneypot: "Honeypot & tax (Honeypot.is)",
+    checkDupes: "Duplicate-name / counterfeit warning",
+    checkRisk: "<strong>Risk warning:</strong> a passing check does not mean a token is safe. Contracts can change (tax switches, blacklists, upgradeable proxies), and thin liquidity can make a token unsellable. Never mint or buy on this screen alone — use the Preview tab, and never spend more than you can afford to lose.",
+    previewTitle: "Preview — mint / sell estimate",
+    previewRisk: "<strong>Risk warning:</strong> this is a preview only. Prices move, gas is not included in the total below, and a token with no live pool may be unsellable at any price. Web3 Radar never mints, buys, or sells for you — there is no transaction button in this app.",
+    previewAddress: "Contract address (optional — fills checks from the Check tab)",
+    previewAmount: "Amount (quantity)",
+    previewPrice: "Unit price (BNB)",
+    previewPricePh: "e.g. 0.001",
+    calcTotal: "Calculate total",
+    loadCheck: "Load last Check result",
+    estimate: "Estimate",
+    total: "Total",
+    totalUsd: "Total (USD)",
+    bnbPrice: "BNB price",
+    gasNote: "Gas fees are not included. USD uses the live BNB price from CoinGecko; if that call fails the USD line says so instead of guessing.",
+    checklistTitle: "Pre-flight checklist",
+    checklistIntro: "Tick each box only if you have verified it. \"READY\" appears only when every box is ticked <em>and</em> the Check tab data agrees.",
+    pvVerified: "Contract source is verified",
+    pvTax: "Buy/sell tax is acceptable (each ≤ 5%)",
+    pvHoneypot: "Not a honeypot (can sell)",
+    pvLiquidity: "Live pool with liquidity ≥ $1,000",
+    verdictNotReady: "NOT READY — run the Check tab first, then tick every box.",
+    previewNote: "No mint, buy, or sell button exists in this MVP. If everything is green, you execute the trade yourself in your own wallet — this app never touches your funds.",
+    vaultTitle: "Vault — your holdings (seeded, read-only)",
+    vaultIntro: "Seeded from the owner's real holdings as of 2026-11-30. No wallet is connected and nothing here is live account data — values are labelled <strong>last-known</strong> unless a live price was just fetched from Dexscreener. Read-only: nothing can be listed, sold, or moved from this page.",
+    vaultFilter: "Filter by type",
+    vaultAll: "All holdings",
+    vaultNft: "NFTs",
+    vaultToken: "Tokens",
+    vaultStaked: "Staked",
+    vaultRefresh: "Refresh live prices",
+    footer: "Web3 Radar MVP — static site, no backend, no sign-in, no wallet connection, no transactions. Data sources: MINTS index, BSC public RPC, Sourcify, Dexscreener, Honeypot.is, CoinGecko (all keyless). Seeded Vault values are last-known figures from 2026-11-30, not live quotes. Not financial advice. See <a href=\"README.md\">README.md</a> for what is placeholder or disabled and why.",
+  },
+  vi: {
+    tagline: "Quét mint mới trên BSC. Kiểm tra hợp đồng. Xem trước khi mint hoặc bán. Theo dõi những gì bạn đang giữ.",
+    guideTitle: "Mới vào? Bắt đầu ở đây — 60 giây",
+    guideIntro: "<b>Không cần ví để xem.</b> Radar, Check, Preview và Vault dùng được ngay. Lưu tiêu chí lên chain là tùy chọn, chỉ dành cho người có Agent ID.",
+    guideStep1: "<b>Xem mint mới</b> trong Radar bên dưới, lọc theo tiêu chí của bạn (chỉ miễn phí, phí tối đa, chain).",
+    guideStep2: "<b>Dán hợp đồng bất kỳ</b> vào Check để kiểm tra — mã nguồn, thuế, honeypot, thanh khoản — trước khi mint.",
+    guideStep3: "<b>Chạy Preview</b> trước khi mint hoặc bán, và theo dõi những gì bạn giữ trong Vault.",
+    guideStep4: "<b>Tùy chọn — lưu lên chain:</b> nếu bạn có Agent ID, bấm <b>Connect wallet</b> (trong Radar) để lưu tiêu chí vào hợp đồng. Người dùng Binance Agentic Wallet: agent lưu thay cho bạn, không cần ví trình duyệt.",
+    guideDemo: "Xem video demo 60 giây: <a href=\"demo-video.mp4\">demo-video.mp4</a> · Không tự giao dịch, không xin quyền — dApp này không bao giờ động vào tiền của bạn.",
+    radarTitle: "Radar — dự án mới",
+    criteriaTitle: "Tiêu chí của bạn (lọc tại chỗ)",
+    freeOnly: "Chỉ miễn phí (mint miễn phí, chỉ tốn gas)",
+    maxFee: "Phí tối đa (USD) — để trống nếu không giới hạn",
+    maxFeePh: "vd: 4",
+    chains: "Chain",
+    hideSoldOut: "Ẩn dự án đã bán hết",
+    applyFilter: "Áp dụng bộ lọc",
+    refreshIndex: "Tải lại danh sách",
+    enableAlerts: "Bật thông báo",
+    saveNotice: "<strong>Lưu lên chain — tùy chọn, chỉ dành cho người có Agent ID.</strong> Mọi thứ trên trang này đều dùng được mà không cần ví. Lưu sẽ ghi tiêu chí của bạn vào hợp đồng RadarRegistry trên BSC mainnet (địa chỉ bên dưới). Không có gì được gửi đi nếu bạn chưa xác nhận trong ví; giao dịch chỉ lưu tiêu chí — không động vào tiền. \"Ẩn dự án đã bán hết\" chỉ lưu tại chỗ: hợp đồng chỉ lưu chỉ miễn phí, phí tối đa và chain. Để trống phí tối đa sẽ lưu là 0, nghĩa là không giới hạn.",
+    connectWallet: "Kết nối ví",
+    notConnected: "Chưa kết nối.",
+    saveOnChain: "Lưu tiêu chí lên chain",
+    alertsTitle: "Thông báo trình duyệt:",
+    alertsText: "MVP này không có server push — thông báo chỉ chạy khi trang này đang mở và tự kiểm tra lại danh sách. Dự án mới khớp tiêu chí của bạn sẽ gửi một thông báo trình duyệt.",
+    checkTitle: "Check — kiểm tra hợp đồng",
+    checkIntro: "Dán địa chỉ hợp đồng BSC. Mỗi nguồn được kiểm tra độc lập; nguồn nào lỗi thì sẽ báo lỗi — kiểm tra lỗi không bao giờ hiển thị thành đạt.",
+    checkAddress: "Địa chỉ hợp đồng BSC",
+    runChecks: "Chạy kiểm tra",
+    useSample: "Dùng mẫu WBNB",
+    checkOnchain: "On-chain (BSC public RPC)",
+    checkSourcify: "Xác minh mã nguồn (Sourcify)",
+    checkDex: "Thị trường (Dexscreener)",
+    checkHoneypot: "Honeypot & thuế (Honeypot.is)",
+    checkDupes: "Cảnh báo trùng tên / hàng giả",
+    checkRisk: "<strong>Cảnh báo rủi ro:</strong> kiểm tra đạt không có nghĩa là token an toàn. Hợp đồng có thể thay đổi (bật tắt thuế, blacklist, proxy nâng cấp), và thanh khoản mỏng có thể khiến token không bán được. Đừng chỉ dựa vào màn hình này để mint hay mua — dùng tab Preview, và đừng bao giờ bỏ số tiền bạn không chịu mất được.",
+    previewTitle: "Preview — ước tính mint / bán",
+    previewRisk: "<strong>Cảnh báo rủi ro:</strong> đây chỉ là bản xem trước. Giá thay đổi, phí gas chưa tính trong tổng bên dưới, và token không có pool có thể không bán được ở bất kỳ giá nào. Web3 Radar không bao giờ mint, mua hay bán thay bạn — trong app không có nút giao dịch.",
+    previewAddress: "Địa chỉ hợp đồng (tùy chọn — lấy kết quả từ tab Check)",
+    previewAmount: "Số lượng",
+    previewPrice: "Đơn giá (BNB)",
+    previewPricePh: "vd: 0.001",
+    calcTotal: "Tính tổng",
+    loadCheck: "Lấy kết quả Check gần nhất",
+    estimate: "Ước tính",
+    total: "Tổng",
+    totalUsd: "Tổng (USD)",
+    bnbPrice: "Giá BNB",
+    gasNote: "Chưa tính phí gas. USD dùng giá BNB trực tiếp từ CoinGecko; nếu gọi lỗi thì dòng USD sẽ báo lỗi thay vì đoán.",
+    checklistTitle: "Checklist trước khi mint",
+    checklistIntro: "Chỉ tick ô nào bạn đã kiểm tra. \"READY\" chỉ hiện khi tick đủ mọi ô <em>và</em> dữ liệu tab Check đồng ý.",
+    pvVerified: "Mã nguồn hợp đồng đã được xác minh",
+    pvTax: "Thuế mua/bán chấp nhận được (mỗi loại ≤ 5%)",
+    pvHoneypot: "Không phải honeypot (bán được)",
+    pvLiquidity: "Có pool đang chạy, thanh khoản ≥ $1.000",
+    verdictNotReady: "CHƯA SẴN SÀNG — chạy tab Check trước, rồi tick đủ mọi ô.",
+    previewNote: "Trong MVP này không có nút mint, mua hay bán. Nếu mọi thứ đều xanh, bạn tự thực hiện giao dịch trong ví của mình — app này không bao giờ chạm vào tiền của bạn.",
+    vaultTitle: "Vault — tài sản của bạn (mẫu có sẵn, chỉ đọc)",
+    vaultIntro: "Lấy từ tài sản thật của chủ sở hữu tính đến 30/11/2026. Không có ví nào được kết nối và đây không phải dữ liệu tài khoản trực tiếp — các giá trị được ghi là <strong>last-known</strong> trừ khi vừa lấy giá trực tiếp từ Dexscreener. Chỉ đọc: không thể list, bán hay chuyển gì từ trang này.",
+    vaultFilter: "Lọc theo loại",
+    vaultAll: "Tất cả",
+    vaultNft: "NFT",
+    vaultToken: "Token",
+    vaultStaked: "Đã stake",
+    vaultRefresh: "Tải lại giá trực tiếp",
+    footer: "Web3 Radar MVP — trang tĩnh, không backend, không đăng nhập, không kết nối ví, không giao dịch. Nguồn dữ liệu: MINTS index, BSC public RPC, Sourcify, Dexscreener, Honeypot.is, CoinGecko (đều không cần key). Giá trị Vault mẫu là số liệu last-known từ 30/11/2026, không phải giá trực tiếp. Không phải lời khuyên tài chính. Xem <a href=\"README.md\">README.md</a> để biết phần nào là mẫu hoặc đã tắt và tại sao.",
+  },
+};
+
+let currentLang = "en";
+function applyLang(lang) {
+  if (!I18N[lang]) lang = "en";
+  currentLang = lang;
+  document.documentElement.lang = lang;
+  const dict = I18N[lang];
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const k = el.getAttribute("data-i18n");
+    if (dict[k] != null) el.textContent = dict[k];
+  });
+  document.querySelectorAll("[data-i18n-html]").forEach((el) => {
+    const k = el.getAttribute("data-i18n-html");
+    if (dict[k] != null) el.innerHTML = dict[k];
+  });
+  document.querySelectorAll("[data-i18n-ph]").forEach((el) => {
+    const k = el.getAttribute("data-i18n-ph");
+    if (dict[k] != null) el.setAttribute("placeholder", dict[k]);
+  });
+  const toggle = $("lang-toggle");
+  if (toggle) toggle.textContent = lang === "en" ? "Tiếng Việt" : "English";
+  try { localStorage.setItem("wr-lang", lang); } catch (e) {}
+}
+function initLang() {
+  let saved = null;
+  try { saved = localStorage.getItem("wr-lang"); } catch (e) {}
+  const lang = saved || ((navigator.language || "en").toLowerCase().startsWith("vi") ? "vi" : "en");
+  applyLang(lang);
+  const toggle = $("lang-toggle");
+  if (toggle) toggle.addEventListener("click", () => applyLang(currentLang === "en" ? "vi" : "en"));
+}
+initLang();
+
 /* ---------- tabs ---------- */
 
 document.querySelectorAll("nav.tabs button").forEach((btn) => {
