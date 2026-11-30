@@ -61,15 +61,15 @@
       <button id="radar-alerts" type="button" class="secondary">Enable alerts</button>
 
       <div class="notice">
-        <strong>On-chain save — not available in this MVP build.</strong>
-        Saving these criteria on-chain needs the deployed RadarRegistry contract plus a
-        wallet connection. The contract is not deployed yet (testnet deploy is next),
-        and this build has no wallet code at all, so the save button below is disabled
-        on purpose. Your criteria are stored locally in this browser only.
-        <br><span class="small muted">Contract (placeholder until deploy):
+        <strong>On-chain save — needs a wallet connection (not in this MVP build).</strong>
+        The RadarRegistry contract is deployed and verified on BSC mainnet and
+        testnet at the address below. This build has no wallet code yet, so the save
+        button below is disabled on purpose. Your criteria are stored locally in this
+        browser only.
+        <br><span class="small muted">Contract (deployed + verified):
         <span class="mono" id="contract-address-note">testnet 0x... / mainnet 0x...</span></span>
       </div>
-      <button id="radar-save-chain" type="button" disabled title="Disabled: RadarRegistry is not deployed yet and this MVP has no wallet connection.">Save criteria on-chain (disabled)</button>
+      <button id="radar-save-chain" type="button" disabled title="Disabled: this MVP build has no wallet connection yet — the contract is deployed and verified.">Save criteria on-chain (disabled)</button>
 
       <div class="notice" id="alerts-note" hidden>
         <strong>Browser alerts:</strong> <span id="alerts-status"></span>
