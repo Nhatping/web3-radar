@@ -33,6 +33,19 @@ async function fetchJson(url, timeoutMs = 15000) {
   }
 }
 
+async function fetchPostJson(url, body, timeoutMs = 25000) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctrl.signal });
+    return { ok: res.ok, status: res.status, json: res.ok ? await res.json().catch(() => null) : null };
+  } catch (e) {
+    return { ok: false, status: 0, json: null, error: String(e && e.message || e) };
+  } finally {
+    clearTimeout(t);
+  }
+}
+
 async function fetchText(url, timeoutMs = 15000) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -119,15 +132,29 @@ const I18N = {
     vaultStaked: "Staked",
     vaultRefresh: "Refresh live prices",
     vaultLiveTitle: "Your wallet — live balances",
-    vaultLiveIntro: "Read from BSC mainnet for {addr}. Tokens in the checked list are shown — popular tokens plus every token project in the MINTS index, so a new token mint listed there appears automatically. NFTs are counted per collection below — token IDs need an indexer lookup and are not shown.",
+    vaultLiveIntro: "Read from BSC mainnet for {addr}. Tokens in the checked list are shown — popular tokens plus every token project in the MINTS index, so a new token mint listed there appears automatically. NFTs are counted per collection below. Add your free Ankr API key below to also list NFT token IDs and priced token balances.",
     vaultLiveLoading: "Reading your wallet balances…",
     vaultLiveEmpty: "No balances found in the checked token list (BNB is 0 too).",
     vaultLiveError: "Could not read wallet balances — the BSC public RPC did not answer. The seeded demo list below is unaffected.",
     vaultLiveNfts: "Your NFTs — Agent ID mints held",
     vaultLiveNftsLoading: "Checking NFT collections…",
     vaultLiveNftsEmpty: "No Agent ID mint NFTs found in the checked collections.",
-    vaultLiveNftsNote: "Counts per collection only — token IDs need an indexer lookup and are not shown.",
-    footer: "Web3 Radar MVP — static site, no backend, no sign-in, no wallet connection, no transactions. Data sources: MINTS index, BSC public RPC, Sourcify, Dexscreener, Honeypot.is, CoinGecko (all keyless). Vault demo entries are sample data, not real holdings; live balances appear only for a connected wallet. Not financial advice. See <a href=\"README.md\">README.md</a> for what is placeholder or disabled and why.",
+    vaultLiveNftsNote: "Counts per collection only. With an Ankr key saved below, token IDs appear in the full list further down.",
+    ankrKeyLabel: "Ankr API key (optional — yours, stays in this browser)",
+    ankrKeyPh: "Paste your Ankr API key",
+    ankrKeySave: "Save key",
+    ankrKeyClear: "Remove key",
+    ankrKeyHelp: "Get a free key at <a href=\"https://www.ankr.com/rpc/\" target=\"_blank\" rel=\"noopener\">ankr.com</a> — sign up, create a project (Freemium, $0). The key is stored only in this browser and sent only to rpc.ankr.com. With it, the Vault also lists your NFT token IDs and priced token balances. Without it, the keyless view above still works.",
+    ankrKeySaved: "Key saved in this browser.",
+    ankrKeyRemoved: "Key removed.",
+    ankrKeyEmpty: "Paste a key first.",
+    vaultFullTitle: "Full holdings — via your Ankr key",
+    vaultFullLoading: "Loading full holdings from Ankr…",
+    vaultFullError: "Ankr rejected the key or did not answer — showing the keyless view only. Check the key and save again.",
+    vaultFullEmpty: "No NFTs or extra tokens found via Ankr.",
+    vaultFullTokens: "Other priced tokens",
+    vaultFullNote: "NFTs and tokens come from Ankr's Advanced API (BSC). Token balances list priced tokens only; unpriced tokens stay in the keyless list above when they are in the checked list.",
+    footer: "Web3 Radar MVP — static site, no backend, no sign-in, no wallet connection, no transactions. Data sources: MINTS index, BSC public RPC, Sourcify, Dexscreener, Honeypot.is, CoinGecko (all keyless) + optional Ankr Advanced API (visitor's own free key). Vault demo entries are sample data, not real holdings; live balances appear only for a connected wallet. Not financial advice. See <a href=\"README.md\">README.md</a> for what is placeholder or disabled and why.",
   },
   vi: {
     tagline: "Quét mint mới trên BSC. Kiểm tra hợp đồng. Xem trước khi mint hoặc bán. Theo dõi những gì bạn đang giữ.",
@@ -199,15 +226,29 @@ const I18N = {
     vaultStaked: "Đã stake",
     vaultRefresh: "Tải lại giá trực tiếp",
     vaultLiveTitle: "Ví của bạn — số dư trực tiếp",
-    vaultLiveIntro: "Đọc từ BSC mainnet cho {addr}. Chỉ hiện các token trong danh sách kiểm tra — token phổ biến cộng mọi dự án token trong MINTS index, nên token mới nào được liệt kê ở đó sẽ tự hiện. NFT được đếm theo bộ sưu tập bên dưới — số hiệu token cần tra cứu riêng nên chưa hiện.",
+    vaultLiveIntro: "Đọc từ BSC mainnet cho {addr}. Chỉ hiện các token trong danh sách kiểm tra — token phổ biến cộng mọi dự án token trong MINTS index, nên token mới nào được liệt kê ở đó sẽ tự hiện. NFT được đếm theo bộ sưu tập bên dưới. Thêm key API Ankr miễn phí của bạn bên dưới để xem thêm số hiệu NFT và số dư các token có giá.",
     vaultLiveLoading: "Đang đọc số dư ví của bạn…",
     vaultLiveEmpty: "Không thấy số dư nào trong danh sách token đã kiểm tra (cả BNB cũng 0).",
     vaultLiveError: "Không đọc được số dư ví — BSC public RPC không trả lời. Danh sách mẫu phía dưới không bị ảnh hưởng.",
     vaultLiveNfts: "NFT của bạn — các mint Agent ID đang giữ",
     vaultLiveNftsLoading: "Đang kiểm tra các bộ sưu tập NFT…",
     vaultLiveNftsEmpty: "Không thấy NFT mint Agent ID nào trong các bộ sưu tập đã kiểm tra.",
-    vaultLiveNftsNote: "Chỉ đếm theo bộ sưu tập — số hiệu token cần tra cứu riêng nên chưa hiện.",
-    footer: "Web3 Radar MVP — trang tĩnh, không backend, không đăng nhập, không kết nối ví, không giao dịch. Nguồn dữ liệu: MINTS index, BSC public RPC, Sourcify, Dexscreener, Honeypot.is, CoinGecko (đều không cần key). Các mục Vault mẫu là dữ liệu minh họa, không phải tài sản thật; số dư trực tiếp chỉ hiện khi đã kết nối ví. Không phải lời khuyên tài chính. Xem <a href=\"README.md\">README.md</a> để biết phần nào là mẫu hoặc đã tắt và tại sao.",
+    vaultLiveNftsNote: "Chỉ đếm theo bộ sưu tập. Lưu key Ankr bên dưới thì số hiệu token sẽ hiện trong danh sách đầy đủ phía dưới.",
+    ankrKeyLabel: "Key API Ankr (tùy chọn — key của bạn, chỉ lưu trong trình duyệt này)",
+    ankrKeyPh: "Dán key API Ankr của bạn",
+    ankrKeySave: "Lưu key",
+    ankrKeyClear: "Xóa key",
+    ankrKeyHelp: "Lấy key miễn phí ở <a href=\"https://www.ankr.com/rpc/\" target=\"_blank\" rel=\"noopener\">ankr.com</a> — đăng ký, tạo project (Freemium, $0). Key chỉ lưu trong trình duyệt này và chỉ gửi tới rpc.ankr.com. Có key, Vault sẽ liệt kê thêm số hiệu NFT và số dư các token có giá. Không có key, phần xem không cần key phía trên vẫn dùng được.",
+    ankrKeySaved: "Đã lưu key trong trình duyệt này.",
+    ankrKeyRemoved: "Đã xóa key.",
+    ankrKeyEmpty: "Dán key vào trước đã.",
+    vaultFullTitle: "Tài sản đầy đủ — qua key Ankr của bạn",
+    vaultFullLoading: "Đang tải đầy đủ tài sản từ Ankr…",
+    vaultFullError: "Ankr từ chối key hoặc không trả lời — chỉ hiện phần xem không cần key. Kiểm tra lại key rồi lưu lại.",
+    vaultFullEmpty: "Không thấy thêm NFT hay token nào qua Ankr.",
+    vaultFullTokens: "Token khác có giá",
+    vaultFullNote: "NFT và token lấy từ Ankr Advanced API (BSC). Số dư token chỉ liệt kê các token có giá; token không có giá vẫn nằm trong danh sách kiểm tra phía trên nếu thuộc danh sách đó.",
+    footer: "Web3 Radar MVP — trang tĩnh, không backend, không đăng nhập, không kết nối ví, không giao dịch. Nguồn dữ liệu: MINTS index, BSC public RPC, Sourcify, Dexscreener, Honeypot.is, CoinGecko (đều không cần key) + Ankr Advanced API tùy chọn (key miễn phí của chính người xem). Các mục Vault mẫu là dữ liệu minh họa, không phải tài sản thật; số dư trực tiếp chỉ hiện khi đã kết nối ví. Không phải lời khuyên tài chính. Xem <a href=\"README.md\">README.md</a> để biết phần nào là mẫu hoặc đã tắt và tại sao.",
   },
 };
 
@@ -960,6 +1001,7 @@ async function loadLiveVault() {
   box.innerHTML = '<h3>' + esc(tr("vaultLiveTitle")) + '</h3><p class="small muted">' + esc(tr("vaultLiveLoading")) + '</p>';
   const rows = [];
   let anyError = false;
+  let checkedContracts = new Set();
   try {
     const bnb = await bscRpc("eth_getBalance", [addr, "latest"]);
     if (bnb.ok) {
@@ -996,10 +1038,12 @@ async function loadLiveVault() {
       } catch (e) { return null; }
     }));
     results.forEach((r) => { if (r) rows.push(r); });
+    checkedContracts = seenTok;
   } catch (e) { anyError = true; }
-  liveVaultState = { address: addr, rows, error: anyError && rows.length === 0, nfts: [], nftsDone: false };
+  liveVaultState = { address: addr, rows, error: anyError && rows.length === 0, nfts: [], nftsDone: false, checkedContracts, full: null };
   renderLiveVault();
   renderVault();
+  if (getAnkrKey()) refreshFullHoldings();
   // NFTs take longer (one balanceOf per collection) — fill them in when done.
   loadLiveNfts(addr).then((nfts) => {
     if (!liveVaultState || liveVaultState.address !== addr) return;
@@ -1062,6 +1106,84 @@ async function loadLiveNfts(addr) {
   return found;
 }
 
+/* ---------- Ankr Advanced API — full holdings with a visitor's own key ---------- */
+/* A free Ankr Freemium key (ankr.com, $0, 200M credits/month — verified live
+ * 2026-12-01: ankr_getNFTsByOwner returns token IDs, ankr_getAccountBalance
+ * returns priced token balances on BSC) lets the Vault list NFT token IDs
+ * and tokens outside the checked list. The key is stored only in this
+ * browser's localStorage and is sent only to rpc.ankr.com — never to this
+ * site's server (there is none) or to GitHub. Without a key, the keyless
+ * RPC view above still works. NOTE: `var` for the storage key on purpose —
+ * applyLang() runs at load before this section executes and calls
+ * renderLiveVault(), which calls getAnkrKey(); a `const` here would throw
+ * a TDZ error, while `var` is undefined until assigned (localStorage
+ * lookup of "undefined" just returns null). */
+var ANKR_API_URL = "https://rpc.ankr.com/multichain/";
+var ANKR_KEY_STORAGE = "wr-ankr-key";
+function getAnkrKey() { try { return (localStorage.getItem(ANKR_KEY_STORAGE) || "").trim(); } catch (e) { return ""; } }
+function setAnkrKey(k) { try { if (k) localStorage.setItem(ANKR_KEY_STORAGE, k); else localStorage.removeItem(ANKR_KEY_STORAGE); } catch (e) {} }
+
+async function ankrCall(method, params) {
+  const key = getAnkrKey();
+  if (!key) return { ok: false, reason: "nokey" };
+  const r = await fetchPostJson(ANKR_API_URL + key, { jsonrpc: "2.0", method, params, id: 1 }, 25000);
+  if (!r.ok || !r.json) return { ok: false, reason: "net" };
+  if (r.json.error) return { ok: false, reason: "api", message: r.json.error.message || "Ankr error" };
+  if (!r.json.result) return { ok: false, reason: "api", message: "Ankr error" };
+  return { ok: true, result: r.json.result };
+}
+
+async function loadFullHoldings(addr, checkedContracts) {
+  const nfts = [];
+  let pageToken = "";
+  for (let p = 0; p < 5; p++) {
+    const params = { blockchain: "bsc", walletAddress: addr, pageSize: 50 };
+    if (pageToken) params.pageToken = pageToken;
+    const r = await ankrCall("ankr_getNFTsByOwner", params);
+    if (!r.ok) return { error: r.reason, message: r.message };
+    (r.result.assets || []).forEach((a) => nfts.push({
+      contract: a.contractAddress || "",
+      tokenId: String(a.tokenId == null ? "" : a.tokenId),
+      name: a.name || a.collectionName || "",
+      collection: a.collectionName || "",
+      symbol: a.symbol || ""
+    }));
+    pageToken = r.result.nextPageToken || "";
+    if (!pageToken) break;
+  }
+  const extraTokens = [];
+  pageToken = "";
+  for (let p = 0; p < 3; p++) {
+    const params = { blockchain: "bsc", walletAddress: addr, pageSize: 50 };
+    if (pageToken) params.pageToken = pageToken;
+    const r = await ankrCall("ankr_getAccountBalance", params);
+    if (!r.ok) return { error: r.reason, message: r.message };
+    (r.result.assets || []).forEach((a) => {
+      if (a.tokenType === "NATIVE") return; // BNB already shown above
+      const lc = (a.contractAddress || "").toLowerCase();
+      if (checkedContracts.has(lc)) return;
+      extraTokens.push({ contract: a.contractAddress || "", symbol: a.tokenSymbol || a.tokenName || "", balance: a.balance || "", usd: a.balanceUsd || null });
+    });
+    pageToken = r.result.nextPageToken || "";
+    if (!pageToken) break;
+  }
+  return { nfts, extraTokens };
+}
+
+async function refreshFullHoldings() {
+  if (!liveVaultState || !liveVaultState.address || !getAnkrKey()) return;
+  const addr = liveVaultState.address;
+  liveVaultState.full = { loading: true };
+  renderLiveVault();
+  const checked = liveVaultState.checkedContracts || new Set();
+  const res = await loadFullHoldings(addr, checked);
+  if (!liveVaultState || liveVaultState.address !== addr) return;
+  liveVaultState.full = res.error
+    ? { error: true, message: res.message || "" }
+    : { nfts: res.nfts, extraTokens: res.extraTokens };
+  renderLiveVault();
+}
+
 function renderLiveVault() {
   const box = $("vault-live");
   if (!box || !liveVaultState) return;
@@ -1086,10 +1208,61 @@ function renderLiveVault() {
   } else {
     html += '<p class="small muted">' + esc(tr("vaultLiveNftsEmpty")) + '</p>';
   }
+  // Full holdings via the visitor's own Ankr key (token IDs + priced tokens
+  // outside the checked list). No key -> this section stays hidden.
+  if (getAnkrKey()) {
+    html += '<h4>' + esc(tr("vaultFullTitle")) + '</h4>';
+    const f = s.full;
+    if (!f || f.loading) {
+      html += '<p class="small muted">' + esc(tr("vaultFullLoading")) + '</p>';
+    } else if (f.error) {
+      html += '<p class="small"><span class="status-unknown">' + esc(tr("vaultFullError")) + '</span></p>';
+    } else {
+      if (f.nfts.length) {
+        html += '<dl class="kv">' + f.nfts.map((n) =>
+          '<dt>' + esc(n.collection || n.name || n.symbol || n.contract) + '</dt><dd><strong>#' + esc(n.tokenId) + '</strong>' +
+          ((n.name && n.name !== n.collection) ? ' <span class="muted">' + esc(n.name) + '</span>' : '') + '</dd>').join("") + '</dl>';
+      }
+      if (f.extraTokens.length) {
+        html += '<h4>' + esc(tr("vaultFullTokens")) + '</h4><dl class="kv">' + f.extraTokens.map((t) =>
+          '<dt>' + esc(t.symbol) + '</dt><dd><strong>' + esc(t.balance) + '</strong>' +
+          (t.usd ? ' <span class="muted">($' + esc(Number(t.usd).toFixed(2)) + ')</span>' : '') + '</dd>').join("") + '</dl>';
+      }
+      if (!f.nfts.length && !f.extraTokens.length) {
+        html += '<p class="small muted">' + esc(tr("vaultFullEmpty")) + '</p>';
+      }
+      html += '<p class="small muted">' + esc(tr("vaultFullNote")) + '</p>';
+    }
+  }
   box.innerHTML = html;
 }
 
 $("vault-filter").addEventListener("change", renderVault);
+
+/* Ankr key box — init on load. Key is stored only in this browser. */
+(function initAnkrKeyBox() {
+  const input = $("ankr-key"), saveBtn = $("ankr-key-save"), clearBtn = $("ankr-key-clear"), status = $("ankr-key-status");
+  if (!input || !saveBtn || !clearBtn) return;
+  const saved = getAnkrKey();
+  if (saved) {
+    input.value = saved;
+    if (status) status.textContent = tr("ankrKeySaved");
+  }
+  saveBtn.addEventListener("click", () => {
+    const v = input.value.trim();
+    if (!v) { if (status) status.textContent = tr("ankrKeyEmpty"); return; }
+    setAnkrKey(v);
+    if (status) status.textContent = tr("ankrKeySaved");
+    if (liveVaultState && liveVaultState.address) refreshFullHoldings();
+    renderLiveVault();
+  });
+  clearBtn.addEventListener("click", () => {
+    setAnkrKey("");
+    input.value = "";
+    if (status) status.textContent = tr("ankrKeyRemoved");
+    if (liveVaultState) { liveVaultState.full = null; renderLiveVault(); }
+  });
+})();
 
 $("vault-refresh-prices").addEventListener("click", async () => {
   const btn = $("vault-refresh-prices");
