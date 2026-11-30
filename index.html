@@ -208,7 +208,9 @@
       <p class="muted" data-i18n-html="vaultIntro">Seeded from the owner's real holdings as of 2026-11-30. No wallet is
         connected and nothing here is live account data — values are labelled
         <strong>last-known</strong> unless a live price was just fetched from Dexscreener.
-        Read-only: nothing can be listed, sold, or moved from this page.</p>
+        Read-only: nothing can be listed, sold, or moved from this page. When a wallet is
+        connected, its live BNB and token balances appear above the seeded list.</p>
+      <div id="vault-live"></div>
       <label for="vault-filter" data-i18n="vaultFilter">Filter by type</label>
       <select id="vault-filter">
         <option value="all" data-i18n="vaultAll">All holdings</option>
@@ -232,6 +234,6 @@
 </footer>
 
 <script src="config.js"></script>
-<script src="app.js?v=20261130c"></script>
+<script src="app.js?v=20261130d"></script>
 </body>
 </html>
