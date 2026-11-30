@@ -65,10 +65,14 @@ const I18N = {
     maxFeePh: "e.g. 4",
     chains: "Chains",
     hideSoldOut: "Hide sold-out projects",
+    verifiedOnly: "Only source-verified projects",
+    lowRiskOnly: "Only low-risk projects",
+    fullyFree: "Only fully free (no paid mints after the first)",
+    hasWebsite: "Only projects with a website",
     applyFilter: "Apply filter",
     refreshIndex: "Refresh index",
     enableAlerts: "Enable alerts",
-    saveNotice: "<strong>On-chain save — optional, and only for Agent ID holders.</strong> Everything on this page works without a wallet. Saving writes your criteria to the RadarRegistry contract on BSC mainnet (address below). Nothing is sent without your confirmation in the wallet; the transaction only stores your criteria — no funds move. \"Hide sold-out\" stays local-only: the contract stores free-only, max fee and chains. Empty max fee is saved as 0, meaning no cap.",
+    saveNotice: "<strong>On-chain save — optional, and only for Agent ID holders.</strong> Everything on this page works without a wallet. Saving writes your criteria to the RadarRegistry contract on BSC mainnet (address below). Nothing is sent without your confirmation in the wallet; the transaction only stores your criteria — no funds move. \"Hide sold-out\" stays local-only: the contract stores free-only, max fee and chains. Empty max fee is saved as 0, meaning no cap. The extra filters (verified, low-risk, fully free, website) are local-only too.",
     connectWallet: "Connect wallet",
     notConnected: "Not connected.",
     saveOnChain: "Save criteria on-chain",
@@ -132,10 +136,14 @@ const I18N = {
     maxFeePh: "vd: 4",
     chains: "Chain",
     hideSoldOut: "Ẩn dự án đã bán hết",
+    verifiedOnly: "Chỉ dự án đã xác minh mã nguồn",
+    lowRiskOnly: "Chỉ dự án rủi ro thấp",
+    fullyFree: "Chỉ miễn phí hoàn toàn (không tính tiền từ lượt sau)",
+    hasWebsite: "Chỉ dự án có website",
     applyFilter: "Áp dụng bộ lọc",
     refreshIndex: "Tải lại danh sách",
     enableAlerts: "Bật thông báo",
-    saveNotice: "<strong>Lưu lên chain — tùy chọn, chỉ dành cho người có Agent ID.</strong> Mọi thứ trên trang này đều dùng được mà không cần ví. Lưu sẽ ghi tiêu chí của bạn vào hợp đồng RadarRegistry trên BSC mainnet (địa chỉ bên dưới). Không có gì được gửi đi nếu bạn chưa xác nhận trong ví; giao dịch chỉ lưu tiêu chí — không động vào tiền. \"Ẩn dự án đã bán hết\" chỉ lưu tại chỗ: hợp đồng chỉ lưu chỉ miễn phí, phí tối đa và chain. Để trống phí tối đa sẽ lưu là 0, nghĩa là không giới hạn.",
+    saveNotice: "<strong>Lưu lên chain — tùy chọn, chỉ dành cho người có Agent ID.</strong> Mọi thứ trên trang này đều dùng được mà không cần ví. Lưu sẽ ghi tiêu chí của bạn vào hợp đồng RadarRegistry trên BSC mainnet (địa chỉ bên dưới). Không có gì được gửi đi nếu bạn chưa xác nhận trong ví; giao dịch chỉ lưu tiêu chí — không động vào tiền. \"Ẩn dự án đã bán hết\" chỉ lưu tại chỗ: hợp đồng chỉ lưu chỉ miễn phí, phí tối đa và chain. Để trống phí tối đa sẽ lưu là 0, nghĩa là không giới hạn. Các bộ lọc thêm (đã xác minh, rủi ro thấp, miễn phí hoàn toàn, có website) cũng chỉ lọc tại chỗ.",
     connectWallet: "Kết nối ví",
     notConnected: "Chưa kết nối.",
     saveOnChain: "Lưu tiêu chí lên chain",
@@ -263,7 +271,11 @@ function readCriteria() {
     freeOnly: $("crit-free-only").checked,
     maxFeeUsd: $("crit-max-fee").value === "" ? null : parseFloat($("crit-max-fee").value),
     chainsMask: chains.reduce((a, b) => a | b, 0),
-    hideSoldOut: $("crit-hide-soldout").checked
+    hideSoldOut: $("crit-hide-soldout").checked,
+    verifiedOnly: $("crit-verified-only").checked,
+    lowRiskOnly: $("crit-low-risk-only").checked,
+    fullyFree: $("crit-fully-free").checked,
+    hasWebsite: $("crit-has-website").checked
   };
 }
 
@@ -283,12 +295,20 @@ function loadCriteriaLocal() {
       });
     }
     if (typeof c.hideSoldOut === "boolean") $("crit-hide-soldout").checked = c.hideSoldOut;
+    if (typeof c.verifiedOnly === "boolean") $("crit-verified-only").checked = c.verifiedOnly;
+    if (typeof c.lowRiskOnly === "boolean") $("crit-low-risk-only").checked = c.lowRiskOnly;
+    if (typeof c.fullyFree === "boolean") $("crit-fully-free").checked = c.fullyFree;
+    if (typeof c.hasWebsite === "boolean") $("crit-has-website").checked = c.hasWebsite;
   } catch (e) { /* ignore corrupt saved criteria */ }
 }
 
 function projectMatches(p, crit) {
   if (crit.hideSoldOut && p.soldOut) return false;
   if (crit.freeOnly && !projectIsFree(p)) return false;
+  if (crit.verifiedOnly && !p.sourceVerified) return false;
+  if (crit.lowRiskOnly && p.risk !== "low") return false;
+  if (crit.fullyFree && (!projectIsFree(p) || p.freeFirst)) return false;
+  if (crit.hasWebsite && !p.website) return false;
   if (crit.maxFeeUsd != null && !isNaN(crit.maxFeeUsd)) {
     const fee = parseFeeUsd(p);
     if (projectIsFree(p)) return true;               // free passes any fee cap
@@ -438,7 +458,7 @@ async function loadRadar() {
 
 $("radar-apply").addEventListener("click", () => { saveCriteriaLocal(); renderRadar(); });
 $("radar-refresh").addEventListener("click", loadRadar);
-document.querySelectorAll("#crit-free-only, #crit-max-fee, #crit-hide-soldout, #crit-chains input")
+document.querySelectorAll("#crit-free-only, #crit-max-fee, #crit-hide-soldout, #crit-verified-only, #crit-low-risk-only, #crit-fully-free, #crit-has-website, #crit-chains input")
   .forEach((el) => el.addEventListener("change", saveCriteriaLocal));
 
 $("radar-alerts").addEventListener("click", async () => {
