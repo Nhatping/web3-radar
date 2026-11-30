@@ -1,9 +1,9 @@
 /* Web3 Radar — configuration.
  *
- * Contract addresses are placeholders until the RadarRegistry contract is
- * deployed (testnet first, then mainnet). Fill them in after deploy; the app
- * works fully without them — the on-chain save button stays disabled until
- * a real address is present AND a wallet connection exists (not in this MVP).
+ * RadarRegistry is deployed + verified on BSC mainnet and testnet (same
+ * address — CREATE depends only on deployer + nonce 0). The on-chain save
+ * needs a wallet holding an Agent ID, on BSC mainnet: the Agent ID registry
+ * has no code on BSC testnet, so a testnet save would revert.
  */
 "use strict";
 
