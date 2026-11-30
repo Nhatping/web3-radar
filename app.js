@@ -1,6 +1,8 @@
 /* Web3 Radar MVP — vanilla JS, no build step, no backend.
  * All data comes from live keyless APIs or from the labelled seeded Vault data.
- * Nothing here signs, sends, or executes anything. No wallet code exists.
+ * Wallet code (section 5) only runs on explicit user clicks: "Connect wallet"
+ * and "Save criteria on-chain". It never sends anything by itself, and the
+ * wallet always asks the user to confirm the transaction.
  */
 "use strict";
 
@@ -723,12 +725,215 @@ $("vault-refresh-prices").addEventListener("click", async () => {
   renderVault();
 });
 
+/* ---------- 5. WALLET — connect + save criteria on-chain ---------- */
+/* The ONLY place this app talks to a wallet. Nothing is sent automatically:
+ * setCriteria is sent only when the user clicks "Save criteria on-chain",
+ * and the wallet itself asks them to confirm the transaction.
+ * Target chain is BSC mainnet (56): the Agent ID registry has no code on
+ * BSC testnet, so an on-chain save there would revert.
+ */
+
+const BSC_MAINNET_CHAIN_ID = 56;
+const BSC_MAINNET_HEX = "0x38";
+const BSC_PARAMS = {
+  chainId: BSC_MAINNET_HEX,
+  chainName: "BNB Smart Chain",
+  nativeCurrency: { name: "BNB", symbol: "BNB", decimals: 18 },
+  rpcUrls: ["https://bsc-dataseed.binance.org/"],
+  blockExplorerUrls: ["https://bscscan.com"]
+};
+
+const wallet = { address: null, chainId: null, isAgentIdHolder: null };
+
+const SET_CRITERIA_SELECTOR = "0x6f54d41d"; // setCriteria(bool,uint256,uint256)
+const BALANCE_OF_SELECTOR = "0x70a08231";   // balanceOf(address)
+const CRITERIA_SELECTOR = "0x801f0f05";      // criteria(address)
+
+function wordHex(n) {
+  // One 32-byte ABI word, lowercase hex without 0x. n: BigInt or number.
+  return BigInt(n).toString(16).padStart(64, "0");
+}
+function addrWord(a) {
+  return a.toLowerCase().replace(/^0x/, "").padStart(64, "0");
+}
+function encodeSetCriteria(freeOnly, maxFeeCents, chainsMask) {
+  return SET_CRITERIA_SELECTOR
+    + wordHex(freeOnly ? 1n : 0n)
+    + wordHex(maxFeeCents)
+    + wordHex(chainsMask);
+}
+function encodeBalanceOf(a) { return BALANCE_OF_SELECTOR + addrWord(a); }
+function encodeCriteriaCall(a) { return CRITERIA_SELECTOR + addrWord(a); }
+
+function shortAddr(a) {
+  return a ? a.slice(0, 6) + "…" + a.slice(-4) : "";
+}
+
+function setWalletStatus(msg) { $("wallet-status").textContent = msg; }
+function setSaveStatus(msg) { $("save-status").textContent = msg; }
+function setSaveStatusHtml(html) { $("save-status").innerHTML = html; }
+function bscscanTxLink(txHash) {
+  return '<a href="https://bscscan.com/tx/' + esc(txHash) + '" target="_blank" rel="noopener">' + esc(txHash) + "</a>";
+}
+
+function providerRequest(method, params) {
+  return window.ethereum.request({ method, params });
+}
+
+async function connectWallet() {
+  const btn = $("wallet-connect");
+  if (!window.ethereum) {
+    setWalletStatus("No wallet found in this browser. Open this page in MetaMask's in-app browser (or another EVM wallet browser).");
+    return;
+  }
+  btn.disabled = true;
+  try {
+    const accounts = await providerRequest("eth_requestAccounts");
+    if (!accounts || !accounts.length) {
+      setWalletStatus("No account returned by the wallet.");
+      return;
+    }
+    wallet.address = accounts[0];
+    let chainIdHex = await providerRequest("eth_chainId");
+    if (parseInt(chainIdHex, 16) !== BSC_MAINNET_CHAIN_ID) {
+      try {
+        await providerRequest("wallet_switchEthereumChain", [{ chainId: BSC_MAINNET_HEX }]);
+        chainIdHex = await providerRequest("eth_chainId");
+      } catch (e) {
+        if (e && e.code === 4902) {
+          await providerRequest("wallet_addEthereumChain", [BSC_PARAMS]);
+          chainIdHex = await providerRequest("eth_chainId");
+        } else {
+          throw e;
+        }
+      }
+    }
+    if (parseInt(chainIdHex, 16) !== BSC_MAINNET_CHAIN_ID) {
+      setWalletStatus("Please switch your wallet to BNB Smart Chain (mainnet, chain 56).");
+      return;
+    }
+    wallet.chainId = BSC_MAINNET_CHAIN_ID;
+    const balHex = await providerRequest("eth_call", [
+      { to: RADAR_CONFIG.AGENT_ID_REGISTRY, data: encodeBalanceOf(wallet.address) }, "latest"
+    ]);
+    const bal = BigInt(balHex);
+    wallet.isAgentIdHolder = bal > 0n;
+    if (!wallet.isAgentIdHolder) {
+      setWalletStatus("Connected " + shortAddr(wallet.address) + " — this address holds no Agent ID. Only Agent ID holders can save criteria on-chain.");
+      return;
+    }
+    setWalletStatus("Connected " + shortAddr(wallet.address) + " · Agent ID ✓ · BSC mainnet");
+    $("radar-save-chain").disabled = false;
+    await loadCriteriaOnChain();
+  } catch (e) {
+    if (e && e.code === 4001) setWalletStatus("Connection rejected in the wallet — nothing changed.");
+    else setWalletStatus("Could not connect: " + (e && e.message ? e.message : e));
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function loadCriteriaOnChain() {
+  try {
+    const hex = await providerRequest("eth_call", [
+      { to: RADAR_CONFIG.CONTRACT_ADDRESS_MAINNET, data: encodeCriteriaCall(wallet.address) }, "latest"
+    ]);
+    const words = (hex || "").replace(/^0x/, "");
+    if (words.length < 256) return;
+    const freeOnly = BigInt("0x" + words.slice(0, 64)) !== 0n;
+    const maxFeeCents = BigInt("0x" + words.slice(64, 128));
+    const chainsMask = Number(BigInt("0x" + words.slice(128, 192)));
+    const active = BigInt("0x" + words.slice(192, 256)) !== 0n;
+    if (!active) return;
+    $("crit-free-only").checked = freeOnly;
+    if (maxFeeCents === 0n) $("crit-max-fee").value = "";
+    else if (maxFeeCents <= 9007199254740991n) $("crit-max-fee").value = (Number(maxFeeCents) / 100).toString();
+    document.querySelectorAll("#crit-chains input[type=checkbox]").forEach((box) => {
+      box.checked = (chainsMask & parseInt(box.value, 10)) !== 0;
+    });
+    saveCriteriaLocal();
+    setSaveStatus("Loaded your criteria saved on-chain.");
+  } catch (e) { /* read failure: keep local criteria, save still works */ }
+}
+
+async function waitForReceipt(txHash, tries) {
+  for (let i = 0; i < (tries || 40); i++) {
+    await new Promise((r) => setTimeout(r, 3000));
+    try {
+      const rec = await providerRequest("eth_getTransactionReceipt", [txHash]);
+      if (rec) return rec;
+    } catch (e) { /* keep polling */ }
+  }
+  return null;
+}
+
+async function saveCriteriaOnChain() {
+  const btn = $("radar-save-chain");
+  if (!wallet.address || !wallet.isAgentIdHolder) {
+    setSaveStatus("Connect a wallet holding an Agent ID first.");
+    return;
+  }
+  const crit = readCriteria();
+  if (crit.maxFeeUsd != null && (isNaN(crit.maxFeeUsd) || crit.maxFeeUsd < 0)) {
+    setSaveStatus("Max fee must be 0 or more (USD), or empty for no cap.");
+    return;
+  }
+  const cents = crit.maxFeeUsd == null ? 0n : BigInt(Math.round(crit.maxFeeUsd * 100));
+  const data = encodeSetCriteria(crit.freeOnly, cents, BigInt(crit.chainsMask));
+  btn.disabled = true;
+  try {
+    const txHash = await providerRequest("eth_sendTransaction", [{
+      from: wallet.address,
+      to: RADAR_CONFIG.CONTRACT_ADDRESS_MAINNET,
+      data,
+      value: "0x0"
+    }]);
+    setSaveStatusHtml("Transaction sent — waiting for confirmation: " + bscscanTxLink(txHash));
+    const receipt = await waitForReceipt(txHash);
+    if (receipt && receipt.status === "0x1") {
+      setSaveStatusHtml("Saved on-chain ✓ — " + bscscanTxLink(txHash));
+      saveCriteriaLocal();
+    } else if (receipt) {
+      setSaveStatus("Transaction failed on-chain (status 0). Nothing was saved.");
+    } else {
+      setSaveStatusHtml("No confirmation seen yet — check the transaction: " + bscscanTxLink(txHash));
+    }
+  } catch (e) {
+    if (e && e.code === 4001) setSaveStatus("Cancelled in the wallet — nothing was sent.");
+    else setSaveStatus("Could not send: " + (e && e.message ? e.message : e));
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+if (window.ethereum && window.ethereum.on) {
+  window.ethereum.on("accountsChanged", (accs) => {
+    wallet.address = (accs && accs[0]) || null;
+    wallet.isAgentIdHolder = null;
+    $("radar-save-chain").disabled = true;
+    if (wallet.address) {
+      setWalletStatus("Account changed — reconnecting…");
+      connectWallet();
+    } else {
+      setWalletStatus("Wallet disconnected.");
+    }
+  });
+  window.ethereum.on("chainChanged", () => {
+    wallet.chainId = null;
+    wallet.isAgentIdHolder = null;
+    $("radar-save-chain").disabled = true;
+    setWalletStatus("Network changed — please reconnect.");
+  });
+}
+
 /* ---------- init ---------- */
 
 $("contract-address-note").textContent =
   "testnet " + RADAR_CONFIG.CONTRACT_ADDRESS_TESTNET +
   " / mainnet " + RADAR_CONFIG.CONTRACT_ADDRESS_MAINNET +
   " · Agent ID registry " + RADAR_CONFIG.AGENT_ID_REGISTRY;
+$("wallet-connect").addEventListener("click", connectWallet);
+$("radar-save-chain").addEventListener("click", saveCriteriaOnChain);
 loadCriteriaLocal();
 renderVault();
 loadRadar();
