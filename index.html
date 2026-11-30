@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Web3 Radar — BSC mint scanner, contract check, preview &amp; vault</title>
 <meta name="description" content="Web3 Radar (MVP): scan new BSC mints, verify contracts, preview a mint/sale, and track a seeded portfolio. Preview-only — no wallet, no transactions.">
-<link rel="stylesheet" href="style.css?v=20261130c">
+<link rel="stylesheet" href="style.css?v=20261130d">
 </head>
 <body>
 
@@ -209,6 +209,14 @@
         Connect a wallet to see your own live BNB and token balances above.
         Read-only: nothing can be listed, sold, or moved from this page.</p>
       <div id="vault-live"></div>
+      <div class="panel" id="ankr-key-box">
+        <label for="ankr-key" data-i18n="ankrKeyLabel">Ankr API key (optional — yours, stays in this browser)</label>
+        <input type="password" id="ankr-key" autocomplete="off" data-i18n-ph="ankrKeyPh" placeholder="Paste your Ankr API key">
+        <button id="ankr-key-save" type="button" class="secondary" data-i18n="ankrKeySave">Save key</button>
+        <button id="ankr-key-clear" type="button" class="secondary" data-i18n="ankrKeyClear">Remove key</button>
+        <p class="small muted" id="ankr-key-status"></p>
+        <p class="small muted" data-i18n-html="ankrKeyHelp">Get a free key at <a href="https://www.ankr.com/rpc/" target="_blank" rel="noopener">ankr.com</a> — sign up, create a project (Freemium, $0). The key is stored only in this browser and sent only to rpc.ankr.com. With it, the Vault also lists your NFT token IDs and priced token balances. Without it, the keyless view above still works.</p>
+      </div>
       <label for="vault-filter" data-i18n="vaultFilter">Filter by type</label>
       <select id="vault-filter">
         <option value="all" data-i18n="vaultAll">All holdings</option>
@@ -226,12 +234,12 @@
 
 <footer>
   <p data-i18n-html="footer">Web3 Radar MVP — static site, no backend, no sign-in, no wallet connection, no transactions.
-    Data sources: MINTS index, BSC public RPC, Sourcify, Dexscreener, Honeypot.is, CoinGecko (all keyless).
+    Data sources: MINTS index, BSC public RPC, Sourcify, Dexscreener, Honeypot.is, CoinGecko (all keyless) + optional Ankr Advanced API (visitor's own free key).
     Seeded Vault values are last-known figures from 2026-11-30, not live quotes.
     Not financial advice. See <a href="README.md">README.md</a> for what is placeholder or disabled and why.</p>
 </footer>
 
 <script src="config.js"></script>
-<script src="app.js?v=20261130g"></script>
+<script src="app.js?v=20261130h"></script>
 </body>
 </html>
