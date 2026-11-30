@@ -11,7 +11,9 @@ const RADAR_CONFIG = {
   // RadarRegistry contract addresses — testnet deployed 2026-11-30 ~20:54 +07,
   // verified on-chain (runtime bytecode matches build exactly).
   CONTRACT_ADDRESS_TESTNET: "0x9efa4528db1a431906e6a6bd2eb4e6bfbb1625c2",
-  CONTRACT_ADDRESS_MAINNET: "0x...",
+  // Mainnet deployed 2026-11-30 ~21:36 +07 — SAME address as testnet (CREATE
+  // address depends only on deployer + nonce 0, identical on both chains).
+  CONTRACT_ADDRESS_MAINNET: "0x9efa4528db1a431906e6a6bd2eb4e6bfbb1625c2",
 
   // Binance Agent ID registry (ERC-721, non-transferable) — verified 2026-11-30.
   AGENT_ID_REGISTRY: "0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F",
