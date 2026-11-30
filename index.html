@@ -14,7 +14,7 @@
   <p>Scan new BSC mints. Verify contracts. Preview before you mint or sell. Track what you hold.</p>
   <div class="pill-row">
     <span class="pill accent">BSC-ONLY MVP</span>
-    <span class="pill">PREVIEW-ONLY — NO WALLET, NO TRANSACTIONS</span>
+    <span class="pill">WALLET CONNECT — SAVE ON-CHAIN · NO AUTO-TRADES</span>
     <span class="pill">BINANCE AGENT ID HACKATHON</span>
   </div>
 </header>
@@ -61,15 +61,21 @@
       <button id="radar-alerts" type="button" class="secondary">Enable alerts</button>
 
       <div class="notice">
-        <strong>On-chain save — needs a wallet connection (not in this MVP build).</strong>
-        The RadarRegistry contract is deployed and verified on BSC mainnet and
-        testnet at the address below. This build has no wallet code yet, so the save
-        button below is disabled on purpose. Your criteria are stored locally in this
-        browser only.
+        <strong>On-chain save — connect a wallet holding an Agent ID.</strong>
+        Saving writes your criteria to the RadarRegistry contract on BSC mainnet
+        (address below). Nothing is sent without your confirmation in the wallet;
+        the transaction only stores your criteria — no funds move. "Hide sold-out"
+        stays local-only: the contract stores free-only, max fee and chains.
+        Empty max fee is saved as 0, meaning no cap.
         <br><span class="small muted">Contract (deployed + verified):
         <span class="mono" id="contract-address-note">testnet 0x... / mainnet 0x...</span></span>
       </div>
-      <button id="radar-save-chain" type="button" disabled title="Disabled: this MVP build has no wallet connection yet — the contract is deployed and verified.">Save criteria on-chain (disabled)</button>
+      <p>
+        <button id="wallet-connect" type="button">Connect wallet</button>
+        <span class="small muted" id="wallet-status">Not connected.</span>
+      </p>
+      <button id="radar-save-chain" type="button" disabled title="Connect a wallet holding an Agent ID first.">Save criteria on-chain</button>
+      <p class="small" id="save-status" role="status"></p>
 
       <div class="notice" id="alerts-note" hidden>
         <strong>Browser alerts:</strong> <span id="alerts-status"></span>
