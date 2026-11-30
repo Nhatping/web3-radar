@@ -111,13 +111,18 @@ const I18N = {
     verdictNotReady: "NOT READY — run the Check tab first, then tick every box.",
     previewNote: "No mint, buy, or sell button exists in this MVP. If everything is green, you execute the trade yourself in your own wallet — this app never touches your funds.",
     vaultTitle: "Vault — your holdings (seeded, read-only)",
-    vaultIntro: "Seeded from the owner's real holdings as of 2026-11-30. No wallet is connected and nothing here is live account data — values are labelled <strong>last-known</strong> unless a live price was just fetched from Dexscreener. Read-only: nothing can be listed, sold, or moved from this page.",
+    vaultIntro: "Seeded from the owner's real holdings as of 2026-11-30. No wallet is connected and nothing here is live account data — values are labelled <strong>last-known</strong> unless a live price was just fetched from Dexscreener. Read-only: nothing can be listed, sold, or moved from this page. When a wallet is connected, its live BNB and token balances appear above the seeded list.",
     vaultFilter: "Filter by type",
     vaultAll: "All holdings",
     vaultNft: "NFTs",
     vaultToken: "Tokens",
     vaultStaked: "Staked",
     vaultRefresh: "Refresh live prices",
+    vaultLiveTitle: "Your wallet — live balances",
+    vaultLiveIntro: "Read from BSC mainnet for {addr}. Only tokens in the checked list are shown; NFTs need a separate lookup and are not listed here yet.",
+    vaultLiveLoading: "Reading your wallet balances…",
+    vaultLiveEmpty: "No balances found in the checked token list (BNB is 0 too).",
+    vaultLiveError: "Could not read wallet balances — the BSC public RPC did not answer. The seeded demo list below is unaffected.",
     footer: "Web3 Radar MVP — static site, no backend, no sign-in, no wallet connection, no transactions. Data sources: MINTS index, BSC public RPC, Sourcify, Dexscreener, Honeypot.is, CoinGecko (all keyless). Seeded Vault values are last-known figures from 2026-11-30, not live quotes. Not financial advice. See <a href=\"README.md\">README.md</a> for what is placeholder or disabled and why.",
   },
   vi: {
@@ -182,18 +187,27 @@ const I18N = {
     verdictNotReady: "CHƯA SẴN SÀNG — chạy tab Check trước, rồi tick đủ mọi ô.",
     previewNote: "Trong MVP này không có nút mint, mua hay bán. Nếu mọi thứ đều xanh, bạn tự thực hiện giao dịch trong ví của mình — app này không bao giờ chạm vào tiền của bạn.",
     vaultTitle: "Vault — tài sản của bạn (mẫu có sẵn, chỉ đọc)",
-    vaultIntro: "Lấy từ tài sản thật của chủ sở hữu tính đến 30/11/2026. Không có ví nào được kết nối và đây không phải dữ liệu tài khoản trực tiếp — các giá trị được ghi là <strong>last-known</strong> trừ khi vừa lấy giá trực tiếp từ Dexscreener. Chỉ đọc: không thể list, bán hay chuyển gì từ trang này.",
+    vaultIntro: "Lấy từ tài sản thật của chủ sở hữu tính đến 30/11/2026. Không có ví nào được kết nối và đây không phải dữ liệu tài khoản trực tiếp — các giá trị được ghi là <strong>last-known</strong> trừ khi vừa lấy giá trực tiếp từ Dexscreener. Chỉ đọc: không thể list, bán hay chuyển gì từ trang này. Khi đã kết nối ví, số dư BNB và token trực tiếp của ví đó sẽ hiện phía trên danh sách mẫu.",
     vaultFilter: "Lọc theo loại",
     vaultAll: "Tất cả",
     vaultNft: "NFT",
     vaultToken: "Token",
     vaultStaked: "Đã stake",
     vaultRefresh: "Tải lại giá trực tiếp",
+    vaultLiveTitle: "Ví của bạn — số dư trực tiếp",
+    vaultLiveIntro: "Đọc từ BSC mainnet cho {addr}. Chỉ hiện các token trong danh sách kiểm tra; NFT cần tra cứu riêng nên chưa liệt kê ở đây.",
+    vaultLiveLoading: "Đang đọc số dư ví của bạn…",
+    vaultLiveEmpty: "Không thấy số dư nào trong danh sách token đã kiểm tra (cả BNB cũng 0).",
+    vaultLiveError: "Không đọc được số dư ví — BSC public RPC không trả lời. Danh sách mẫu phía dưới không bị ảnh hưởng.",
     footer: "Web3 Radar MVP — trang tĩnh, không backend, không đăng nhập, không kết nối ví, không giao dịch. Nguồn dữ liệu: MINTS index, BSC public RPC, Sourcify, Dexscreener, Honeypot.is, CoinGecko (đều không cần key). Giá trị Vault mẫu là số liệu last-known từ 30/11/2026, không phải giá trực tiếp. Không phải lời khuyên tài chính. Xem <a href=\"README.md\">README.md</a> để biết phần nào là mẫu hoặc đã tắt và tại sao.",
   },
 };
 
 let currentLang = "en";
+function tr(key) {
+  const d = I18N[currentLang] || I18N.en;
+  return d[key] != null ? d[key] : (I18N.en[key] != null ? I18N.en[key] : key);
+}
 function applyLang(lang) {
   if (!I18N[lang]) lang = "en";
   currentLang = lang;
@@ -214,6 +228,7 @@ function applyLang(lang) {
   const toggle = $("lang-toggle");
   if (toggle) toggle.textContent = lang === "en" ? "Tiếng Việt" : "English";
   try { localStorage.setItem("wr-lang", lang); } catch (e) {}
+  if (typeof renderLiveVault === "function") renderLiveVault();
 }
 function initLang() {
   let saved = null;
@@ -237,7 +252,7 @@ document.querySelectorAll("nav.tabs button").forEach((btn) => {
     btn.classList.add("active");
     btn.setAttribute("aria-selected", "true");
     $("tab-" + btn.dataset.tab).classList.add("active");
-    if (btn.dataset.tab === "vault") renderVault();
+    if (btn.dataset.tab === "vault") { renderVault(); renderLiveVault(); }
   });
 });
 
@@ -886,8 +901,91 @@ function renderVault() {
   const filter = $("vault-filter").value;
   const items = VAULT_SEED.filter((i) => filter === "all" || i.group === filter);
   $("vault-note").textContent = items.length + " holding(s) shown · " +
-    VAULT_SEED.length + " seeded in total · read-only, no wallet connected.";
+    VAULT_SEED.length + " seeded in total · read-only" +
+    (wallet.address
+      ? " · live balances for " + shortAddr(wallet.address) + " shown above · seeded demo below."
+      : " · no wallet connected.");
   $("vault-list").innerHTML = items.map(vaultCard).join("");
+}
+
+/* Live balances for the connected wallet (BSC mainnet). Reads BNB + a
+ * curated token list via the public BSC RPC; only non-zero balances shown.
+ * NFTs are NOT listed here: enumerating an address's NFTs needs an indexer
+ * API (BscScan/Moralis) and no key is configured in this MVP. One flaky
+ * token must never break the rest — each read fails independently. */
+const LIVE_TOKENS = [
+  { symbol: "USDT", address: "0x55d398326f99059fF775485246999027B3197955" },
+  { symbol: "WBNB", address: "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c" },
+  { symbol: "BUSD", address: "0xe9e7CEA3DedcA5984780Bafc599bD3cADfD3c34" },
+  { symbol: "CAKE", address: "0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82" },
+  { symbol: "BTCB", address: "0x7130d2A12B9BCbFAe4f2634d864A1Ee1Ce3Ead9c" },
+  { symbol: "SWARM", address: "0x04Fd77C2F97d044B3C719282fD0A0568f4254AFa" },
+  { symbol: "TRIFORGE", address: "0xC73ddcd3A25fD576F1e10B6e755f04C9fBDF51dd" },
+  { symbol: "ANTZ", address: "0x73BAcE4461E9bFD686E73994a91Dd1e4c01Ad6C9" },
+  { symbol: "APANDA", address: "0x5ee7730164796a353ff7e8f5f8d7d9d2679f7e40" }
+];
+const DECIMALS_SELECTOR = "0x313ce567"; // decimals()
+
+function fmtBig(raw, decimals) {
+  // raw: BigInt. Decimal string, max 4 places, trailing zeros trimmed.
+  const neg = raw < 0n; if (neg) raw = -raw;
+  const s = raw.toString().padStart(decimals + 1, "0");
+  const intPart = s.slice(0, s.length - decimals) || "0";
+  const frac = s.slice(s.length - decimals).slice(0, 4).replace(/0+$/, "");
+  return (neg ? "-" : "") + intPart + (frac ? "." + frac : "");
+}
+
+var liveVaultState = null; // {address, rows:[{symbol, amount}], error} | null
+// NOTE: `var` on purpose — applyLang() runs at load (initLang) before this
+// section executes, and calls renderLiveVault(); `let` would throw a TDZ error.
+
+async function loadLiveVault() {
+  const box = $("vault-live");
+  if (!box || !wallet.address) return;
+  const addr = wallet.address;
+  box.innerHTML = '<h3>' + esc(tr("vaultLiveTitle")) + '</h3><p class="small muted">' + esc(tr("vaultLiveLoading")) + '</p>';
+  const rows = [];
+  let anyError = false;
+  try {
+    const bnb = await bscRpc("eth_getBalance", [addr, "latest"]);
+    if (bnb.ok) {
+      const v = BigInt(bnb.result);
+      if (v > 0n) rows.push({ symbol: "BNB", amount: fmtBig(v, 18) });
+    } else anyError = true;
+    const results = await Promise.all(LIVE_TOKENS.map(async (tok) => {
+      try {
+        const [bal, dec] = await Promise.all([
+          rpcEthCall(tok.address, encodeBalanceOf(addr)),
+          rpcEthCall(tok.address, DECIMALS_SELECTOR)
+        ]);
+        if (!bal.ok || !dec.ok) return null;
+        const raw = BigInt(bal.result);
+        if (raw === 0n) return null;
+        return { symbol: tok.symbol, amount: fmtBig(raw, Number(BigInt(dec.result))) };
+      } catch (e) { return null; }
+    }));
+    results.forEach((r) => { if (r) rows.push(r); });
+  } catch (e) { anyError = true; }
+  liveVaultState = { address: addr, rows, error: anyError && rows.length === 0 };
+  renderLiveVault();
+  renderVault();
+}
+
+function renderLiveVault() {
+  const box = $("vault-live");
+  if (!box || !liveVaultState) return;
+  const s = liveVaultState;
+  let html = '<h3>' + esc(tr("vaultLiveTitle")) + '</h3>' +
+    '<p class="small muted">' + esc(tr("vaultLiveIntro").replace("{addr}", shortAddr(s.address))) + '</p>';
+  if (s.rows.length) {
+    html += '<dl class="kv">' + s.rows.map((r) =>
+      '<dt>' + esc(r.symbol) + '</dt><dd><strong>' + esc(r.amount) + '</strong></dd>').join("") + '</dl>';
+  } else if (s.error) {
+    html += '<p class="small"><span class="status-unknown">' + esc(tr("vaultLiveError")) + '</span></p>';
+  } else {
+    html += '<p class="small muted">' + esc(tr("vaultLiveEmpty")) + '</p>';
+  }
+  box.innerHTML = html;
 }
 
 $("vault-filter").addEventListener("change", renderVault);
@@ -1004,6 +1102,7 @@ async function connectWallet() {
       return;
     }
     wallet.chainId = BSC_MAINNET_CHAIN_ID;
+    loadLiveVault(); // live BNB + token balances for this wallet, shown in Vault
     const balHex = await providerRequest("eth_call", [
       { to: RADAR_CONFIG.AGENT_ID_REGISTRY, data: encodeBalanceOf(wallet.address) }, "latest"
     ]);
