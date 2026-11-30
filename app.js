@@ -1,0 +1,735 @@
+/* Web3 Radar MVP — vanilla JS, no build step, no backend.
+ * All data comes from live keyless APIs or from the labelled seeded Vault data.
+ * Nothing here signs, sends, or executes anything. No wallet code exists.
+ */
+"use strict";
+
+/* ---------- small helpers ---------- */
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) =>
+  String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+const isAddr = (a) => /^0x[0-9a-fA-F]{40}$/.test((a || "").trim());
+const fmtUsd = (n) =>
+  n == null || !isFinite(n) ? "—"
+    : "$" + Number(n).toLocaleString("en-US", { maximumFractionDigits: n < 1 ? 6 : 2 });
+const fmtNum = (n) =>
+  n == null || !isFinite(n) ? "—" : Number(n).toLocaleString("en-US");
+
+async function fetchJson(url, timeoutMs = 15000) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal });
+    return { ok: res.ok, status: res.status, json: res.ok ? await res.json().catch(() => null) : null };
+  } catch (e) {
+    return { ok: false, status: 0, json: null, error: String(e && e.message || e) };
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+async function fetchText(url, timeoutMs = 15000) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal });
+    return { ok: res.ok, status: res.status, text: await res.text() };
+  } catch (e) {
+    return { ok: false, status: 0, text: "", error: String(e && e.message || e) };
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/* ---------- tabs ---------- */
+
+document.querySelectorAll("nav.tabs button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("nav.tabs button").forEach((b) => {
+      b.classList.remove("active");
+      b.setAttribute("aria-selected", "false");
+    });
+    document.querySelectorAll("section.tab").forEach((s) => s.classList.remove("active"));
+    btn.classList.add("active");
+    btn.setAttribute("aria-selected", "true");
+    $("tab-" + btn.dataset.tab).classList.add("active");
+    if (btn.dataset.tab === "vault") renderVault();
+  });
+});
+
+function switchTab(name) {
+  document.querySelector("nav.tabs button[data-tab='" + name + "']").click();
+}
+
+/* ---------- 1. RADAR ---------- */
+
+let radarProjects = [];   // normalized {name, contract, kind, status, score, risk, minted, maxSupply, mintTerms, priceNote, website, bscscan, sourceVerified, agentIdRequired, freeFirst, soldOut, addedAt, featured}
+let radarLoaded = false;
+
+function parseFeeUsd(p) {
+  const text = [p.priceNote, p.mintTerms].filter(Boolean).join(" ");
+  const m = text.match(/\$\s?([\d,]+(?:\.\d+)?)/);
+  return m ? parseFloat(m[1].replace(/,/g, "")) : null;
+}
+
+function projectIsFree(p) {
+  if (p.status === "free_live") return true;
+  if (p.freeFirst) return true;
+  return /^free\b/i.test(p.mintTerms || "");
+}
+
+function readCriteria() {
+  const chains = [];
+  document.querySelectorAll("#crit-chains input[type=checkbox]").forEach((c) => {
+    if (c.checked) chains.push(parseInt(c.value, 10));
+  });
+  return {
+    freeOnly: $("crit-free-only").checked,
+    maxFeeUsd: $("crit-max-fee").value === "" ? null : parseFloat($("crit-max-fee").value),
+    chainsMask: chains.reduce((a, b) => a | b, 0),
+    hideSoldOut: $("crit-hide-soldout").checked
+  };
+}
+
+function saveCriteriaLocal() {
+  try { localStorage.setItem("wr_criteria", JSON.stringify(readCriteria())); } catch (e) { /* private mode: ignore */ }
+}
+
+function loadCriteriaLocal() {
+  try {
+    const c = JSON.parse(localStorage.getItem("wr_criteria") || "null");
+    if (!c) return;
+    $("crit-free-only").checked = !!c.freeOnly;
+    if (c.maxFeeUsd != null) $("crit-max-fee").value = c.maxFeeUsd;
+    if (typeof c.chainsMask === "number") {
+      document.querySelectorAll("#crit-chains input[type=checkbox]").forEach((box) => {
+        box.checked = (c.chainsMask & parseInt(box.value, 10)) !== 0;
+      });
+    }
+    if (typeof c.hideSoldOut === "boolean") $("crit-hide-soldout").checked = c.hideSoldOut;
+  } catch (e) { /* ignore corrupt saved criteria */ }
+}
+
+function projectMatches(p, crit) {
+  if (crit.hideSoldOut && p.soldOut) return false;
+  if (crit.freeOnly && !projectIsFree(p)) return false;
+  if (crit.maxFeeUsd != null && !isNaN(crit.maxFeeUsd)) {
+    const fee = parseFeeUsd(p);
+    if (projectIsFree(p)) return true;               // free passes any fee cap
+    if (fee != null && fee > crit.maxFeeUsd) return false;
+    // fee unknown: kept, but flagged in the card — never silently hidden
+  }
+  // Chain filter: the MINTS index is BSC-only (chainId 56) today.
+  const bit = p.chainId === 56 ? 1 : 0;
+  if (bit && (crit.chainsMask & bit) === 0) return false;
+  if (!bit) return false; // non-BSC entries are out of scope for this BSC-only MVP
+  return true;
+}
+
+function projectCard(p, crit) {
+  const fee = parseFeeUsd(p);
+  const feeLabel = projectIsFree(p)
+    ? '<span class="tag free">FREE</span>'
+    : fee != null
+      ? '<span class="tag paid">' + esc("$" + fee) + '</span>'
+      : '<span class="tag">FEE UNKNOWN — CHECK MINT TERMS</span>';
+  const riskCls = p.risk === "low" ? "risk-low" : p.risk === "medium" ? "risk-med" : "risk-high";
+  const supply = p.maxSupply ? fmtNum(p.minted) + " / " + fmtNum(p.maxSupply) + " minted" : (p.minted != null ? fmtNum(p.minted) + " minted" : "");
+  const matched = projectMatches(p, crit);
+  return '<article class="card">' +
+    '<h3>' + esc(p.name) + ' <span class="score">score ' + esc(p.score) + '</span></h3>' +
+    '<div class="meta">' + esc(p.kind || "") + ' · ' + esc(p.standard || "") +
+    ' · ' + esc(p.status || "") + (supply ? ' · ' + esc(supply) : '') + '</div>' +
+    '<div class="tags">' + feeLabel +
+    '<span class="tag ' + riskCls + '">RISK: ' + esc((p.risk || "unknown").toUpperCase()) + '</span>' +
+    (p.sourceVerified ? '<span class="tag">SOURCE VERIFIED</span>' : '<span class="tag">SOURCE NOT VERIFIED</span>') +
+    (p.agentIdRequired ? '<span class="tag">AGENT ID REQUIRED</span>' : '') +
+    (p.soldOut ? '<span class="tag soldout">SOLD OUT</span>' : '') +
+    (p.featured ? '<span class="tag">FEATURED</span>' : '') +
+    (!matched ? '<span class="tag">FILTERED OUT BY YOUR CRITERIA</span>' : '') +
+    '</div>' +
+    (p.mintTerms ? '<p>' + esc(p.mintTerms) + '</p>' : '') +
+    '<p class="small muted mono">' + esc(p.contract) + '</p>' +
+    '<p>' +
+    (p.website ? '<a href="' + esc(p.website) + '" target="_blank" rel="noopener">Website</a> · ' : '') +
+    (p.bscscan ? '<a href="' + esc(p.bscscan) + '" target="_blank" rel="noopener">BscScan</a> · ' : '') +
+    '<a href="#" data-check-addr="' + esc(p.contract) + '">Check this contract</a>' +
+    '</p></article>';
+}
+
+function renderRadar() {
+  const crit = readCriteria();
+  const list = $("radar-list");
+  if (!radarProjects.length) {
+    list.innerHTML = '<p class="empty">No projects in the index right now.</p>';
+    $("radar-count").textContent = "";
+    return;
+  }
+  const shown = radarProjects.filter((p) => projectMatches(p, crit));
+  $("radar-count").textContent =
+    shown.length + " of " + radarProjects.length + " projects match your criteria" +
+    (crit.maxFeeUsd != null && !isNaN(crit.maxFeeUsd)
+      ? " (projects with an unknown fee are shown and flagged, not hidden)" : "") +
+    ". MINTS index is BSC-only today.";
+  // Matching projects first (by rank), then the rest collapsed behind the same list, flagged.
+  const ordered = [...shown, ...radarProjects.filter((p) => !projectMatches(p, crit))];
+  list.innerHTML = ordered.slice(0, 60).map((p) => projectCard(p, crit)).join("") +
+    (ordered.length > 60 ? '<p class="muted small">Showing first 60 of ' + ordered.length + '. Narrow the filter to see fewer.</p>' : "");
+  list.querySelectorAll("[data-check-addr]").forEach((a) => {
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      $("check-address").value = a.dataset.checkAddr;
+      switchTab("check");
+      runCheck();
+    });
+  });
+}
+
+function notifyMatch(p) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  try {
+    new Notification("Web3 Radar: new match — " + p.name, {
+      body: (p.mintTerms || "New project on the MINTS index.") + " Score " + p.score + ".",
+      tag: "wr-" + p.contract
+    });
+  } catch (e) { /* notification failed: non-fatal */ }
+}
+
+function seenContracts() {
+  try { return new Set(JSON.parse(localStorage.getItem("wr_seen_contracts") || "[]")); }
+  catch (e) { return new Set(); }
+}
+
+function saveSeen(contracts) {
+  try { localStorage.setItem("wr_seen_contracts", JSON.stringify([...contracts].slice(-500))); } catch (e) { /* ignore */ }
+}
+
+async function loadRadar() {
+  const list = $("radar-list");
+  list.innerHTML = '<p class="spinner">Loading MINTS index…</p>';
+  const r = await fetchJson(RADAR_CONFIG.MINTS_INDEX_URL);
+  if (!r.ok || !r.json || !Array.isArray(r.json.projects)) {
+    list.innerHTML = '<p class="empty">Could not load the MINTS index (network error' +
+      (r.status ? ", HTTP " + r.status : "") + '). Your criteria are still saved locally — try Refresh.</p>';
+    return;
+  }
+  const seen = seenContracts();
+  const isFirstLoad = seen.size === 0;
+  const norm = (p, featured) => ({
+    name: p.name || "Unnamed project",
+    contract: p.contract || "",
+    chainId: p.chainId || 56,
+    kind: p.kind || "",
+    standard: p.standard || "",
+    status: p.status || "",
+    score: p.score != null ? p.score : "—",
+    risk: p.risk || "unknown",
+    minted: p.minted, maxSupply: p.max_supply,
+    mintTerms: p.mint_terms || "",
+    priceNote: p.price_note || null,
+    website: p.website || "",
+    bscscan: p.bscscan || "",
+    sourceVerified: !!p.source_verified,
+    agentIdRequired: !!p.agent_id_required,
+    freeFirst: !!p.free_first_then_paid,
+    soldOut: !!p.sold_out,
+    addedAt: p.added_at || "",
+    featured: !!featured
+  });
+  const fresh = [
+    ...(r.json.featured || []).map((p) => norm(p, true)),
+    ...(r.json.projects || []).map((p) => norm(p, false))
+  ].filter((p) => p.contract);
+  // Dedupe by contract, keep first (featured) occurrence.
+  const byAddr = new Map();
+  fresh.forEach((p) => { if (!byAddr.has(p.contract.toLowerCase())) byAddr.set(p.contract.toLowerCase(), p); });
+  radarProjects = [...byAddr.values()];
+  radarProjects.sort((a, b) => (a.featured === b.featured ? 0 : a.featured ? -1 : 1));
+  $("radar-updated").textContent = r.json.updated_at
+    ? " · index updated " + esc(r.json.updated_at) : "";
+  // New-project alerts: only for contracts never seen before, matching criteria.
+  if (!isFirstLoad) {
+    const crit = readCriteria();
+    radarProjects.forEach((p) => {
+      if (!seen.has(p.contract.toLowerCase()) && projectMatches(p, crit)) notifyMatch(p);
+    });
+  }
+  radarProjects.forEach((p) => seen.add(p.contract.toLowerCase()));
+  saveSeen(seen);
+  radarLoaded = true;
+  renderRadar();
+}
+
+$("radar-apply").addEventListener("click", () => { saveCriteriaLocal(); renderRadar(); });
+$("radar-refresh").addEventListener("click", loadRadar);
+document.querySelectorAll("#crit-free-only, #crit-max-fee, #crit-hide-soldout, #crit-chains input")
+  .forEach((el) => el.addEventListener("change", saveCriteriaLocal));
+
+$("radar-alerts").addEventListener("click", async () => {
+  if (!("Notification" in window)) {
+    $("alerts-note").hidden = false;
+    $("alerts-status").textContent = "This browser does not support notifications.";
+    return;
+  }
+  const perm = await Notification.requestPermission();
+  $("alerts-note").hidden = false;
+  $("alerts-status").textContent =
+    perm === "granted"
+      ? "Alerts ON. New matching projects will pop a notification while this page stays open."
+      : perm === "denied"
+        ? "Notifications are blocked in this browser. Re-enable them in browser settings to use alerts."
+        : "Permission not granted — no alerts will fire.";
+});
+
+/* ---------- 2. CHECK ---------- */
+
+/* Minimal eth_call decoding (no library): name()/symbol() return a dynamic
+ * string, or a bytes32 for older tokens; decimals()/totalSupply() are uints. */
+function hexToBytes(hex) {
+  const h = hex.startsWith("0x") ? hex.slice(2) : hex;
+  const out = new Uint8Array(h.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(h.substr(i * 2, 2), 16);
+  return out;
+}
+function decodeAbiString(hex) {
+  try {
+    const bytes = hexToBytes(hex);
+    if (bytes.length >= 64) {
+      let lenHex = "";
+      for (let i = 32; i < 64; i++) lenHex += bytes[i].toString(16).padStart(2, "0");
+      const len = Number(BigInt("0x" + lenHex));
+      if (len >= 0 && len <= bytes.length - 64) {
+        return new TextDecoder().decode(bytes.slice(64, 64 + len));
+      }
+    }
+    if (bytes.length === 32) {
+      return new TextDecoder().decode(bytes).replace(/\0+$/g, "");
+    }
+    return null;
+  } catch (e) { return null; }
+}
+function decodeAbiUint(hex) {
+  try { return BigInt(hex); } catch (e) { return null; }
+}
+
+async function bscRpc(method, params) {
+  const body = JSON.stringify({ jsonrpc: "2.0", method, params, id: 1 });
+  for (const url of RADAR_CONFIG.BSC_RPC_URLS) {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 15000);
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body, signal: ctrl.signal
+      });
+      clearTimeout(t);
+      if (!res.ok) continue;
+      const j = await res.json().catch(() => null);
+      if (j && j.result !== undefined && j.result !== null) return { ok: true, result: j.result, rpc: url };
+    } catch (e) { /* try next endpoint */ }
+  }
+  return { ok: false };
+}
+
+async function rpcEthCall(to, data) {
+  return bscRpc("eth_call", [{ to, data }, "latest"]);
+}
+
+let lastCheck = null; // shared with the Preview tab
+
+function setSection(id, html) { $(id).innerHTML = html; }
+const loadingHtml = '<p class="spinner">Checking…</p>';
+const couldNotCheck = (what) =>
+  '<p><span class="status-unknown">Could not check</span> — ' + esc(what) +
+  '. This is not a pass or a fail; the source did not answer.</p>';
+
+async function runCheck() {
+  const addr = $("check-address").value.trim();
+  $("check-error").textContent = "";
+  if (!isAddr(addr)) {
+    $("check-error").textContent = "Enter a valid BSC contract address (0x followed by 40 hex characters).";
+    return;
+  }
+  const address = addr; // keep user-typed checksum as-is
+  $("check-results").hidden = false;
+  ["check-onchain", "check-sourcify", "check-dex", "check-honeypot", "check-duplicates"]
+    .forEach((id) => setSection(id, loadingHtml));
+  lastCheck = { address, verified: null, isHoneypot: null, buyTax: null, sellTax: null, liquidityUsd: null, hasPair: false, symbol: null, name: null };
+
+  /* (a) On-chain reads via BSC RPC */
+  const code = await bscRpc("eth_getCode", [address, "latest"]);
+  const hasCode = code.ok && code.result && code.result !== "0x" && code.result !== "0x0";
+  let name = null, symbol = null, decimals = null, totalSupply = null;
+  if (hasCode) {
+    const [n, s, d, t] = await Promise.all([
+      rpcEthCall(address, "0x06fdde03"), // name()
+      rpcEthCall(address, "0x95d89b41"), // symbol()
+      rpcEthCall(address, "0x313ce567"), // decimals()
+      rpcEthCall(address, "0x18160ddd")  // totalSupply()
+    ]);
+    if (n.ok) name = decodeAbiString(n.result);
+    if (s.ok) symbol = decodeAbiString(s.result);
+    if (d.ok) { const v = decodeAbiUint(d.result); decimals = v == null ? null : Number(v); }
+    if (t.ok) totalSupply = decodeAbiUint(t.result);
+  }
+  lastCheck.name = name; lastCheck.symbol = symbol;
+  if (!code.ok) {
+    setSection("check-onchain", couldNotCheck("the BSC public RPC did not answer (tried bsc-dataseed2 and bsc-dataseed1)"));
+  } else if (!hasCode) {
+    setSection("check-onchain", '<p><span class="status-bad">No code at this address.</span> ' +
+      'This is an externally-owned account (or an empty address), not a contract. ' +
+      'Do not mint or buy anything "from" it.</p>');
+  } else {
+    const supplyStr = (totalSupply != null && decimals != null)
+      ? (Number(totalSupply) / Math.pow(10, decimals)).toLocaleString("en-US", { maximumFractionDigits: 4 }) +
+        ' <span class="muted small">(raw ' + esc(totalSupply.toString()) + ')</span>'
+      : (totalSupply != null ? esc(totalSupply.toString()) + ' <span class="muted small">(raw, decimals unknown)</span>' : '<span class="status-muted">unreadable — this contract may not be a standard token</span>');
+    setSection("check-onchain",
+      '<dl class="kv">' +
+      '<dt>Code present</dt><dd><span class="status-ok">Yes</span></dd>' +
+      '<dt>Name</dt><dd>' + (name != null ? esc(name) : '<span class="status-muted">unreadable</span>') + '</dd>' +
+      '<dt>Symbol</dt><dd>' + (symbol != null ? esc(symbol) : '<span class="status-muted">unreadable</span>') + '</dd>' +
+      '<dt>Decimals</dt><dd>' + (decimals != null ? esc(decimals) : '<span class="status-muted">unreadable</span>') + '</dd>' +
+      '<dt>Total supply</dt><dd>' + supplyStr + '</dd>' +
+      '<dt>RPC used</dt><dd class="small">' + esc(code.rpc || "") + '</dd>' +
+      '</dl>');
+  }
+
+  /* (b) Sourcify verification (v2; v1 was removed) */
+  const src = await fetchJson(RADAR_CONFIG.SOURCIFY_V2_URL + address, 15000);
+  if (src.ok && src.json) {
+    const match = src.json.match || src.json.creationMatch || src.json.runtimeMatch;
+    lastCheck.verified = match === "match" || match === "partial";
+    setSection("check-sourcify",
+      lastCheck.verified
+        ? '<p><span class="status-ok">Verified — ' + esc(match) + ' match</span> on Sourcify' +
+          (src.json.verifiedAt ? ' (verified ' + esc(src.json.verifiedAt) + ')' : '') + '.</p>'
+        : '<p><span class="status-unknown">Partial / unclear match</span> — Sourcify returned data but not a full match. Treat as unverified.</p>');
+  } else if (src.status === 404) {
+    lastCheck.verified = false;
+    setSection("check-sourcify", '<p><span class="status-bad">Not verified on Sourcify.</span> ' +
+      'No matching source code was found for this address on BSC. Unverified code is a red flag — do not assume it does what its website claims.</p>');
+  } else {
+    setSection("check-sourcify", couldNotCheck("Sourcify did not answer (HTTP " + (src.status || "network error") + ")"));
+  }
+
+  /* (c) Dexscreener market data */
+  const dex = await fetchJson(RADAR_CONFIG.DEXSCREENER_SEARCH_URL + encodeURIComponent(address), 15000);
+  let pairs = [];
+  if (dex.ok && dex.json && Array.isArray(dex.json.pairs)) {
+    const lc = address.toLowerCase();
+    pairs = dex.json.pairs.filter((p) =>
+      (p.baseToken && p.baseToken.address && p.baseToken.address.toLowerCase() === lc) ||
+      (p.quoteToken && p.quoteToken.address && p.quoteToken.address.toLowerCase() === lc));
+    pairs.sort((a, b) => (b.liquidity && b.liquidity.usd || 0) - (a.liquidity && a.liquidity.usd || 0));
+  }
+  if (!dex.ok) {
+    setSection("check-dex", couldNotCheck("Dexscreener did not answer (HTTP " + (dex.status || "network error") + ")"));
+    setSection("check-duplicates", couldNotCheck("Dexscreener did not answer, so counterfeits could not be checked either"));
+  } else if (!pairs.length) {
+    lastCheck.hasPair = false; lastCheck.liquidityUsd = 0;
+    setSection("check-dex", '<p><span class="status-bad">No trading pair found.</span> ' +
+      'Dexscreener lists no pool for this address — the token has no verifiable market price or liquidity right now, and may be unsellable.</p>');
+    setSection("check-duplicates", '<p><span class="status-muted">No pairs found, so no same-symbol tokens could be compared.</span></p>');
+  } else {
+    const top = pairs[0];
+    lastCheck.hasPair = true;
+    lastCheck.liquidityUsd = top.liquidity ? top.liquidity.usd : 0;
+    const rows = pairs.slice(0, 5).map((p) =>
+      '<tr><td>' + esc(p.dexId || "") + ' ' + esc(p.chainId || "") + '</td>' +
+      '<td>' + esc(p.baseToken ? p.baseToken.symbol : "") + ' / ' + esc(p.quoteToken ? p.quoteToken.symbol : "") + '</td>' +
+      '<td>' + fmtUsd(p.priceUsd) + '</td>' +
+      '<td>' + fmtUsd(p.liquidity ? p.liquidity.usd : null) + '</td>' +
+      '<td><a href="' + esc(p.url || "") + '" target="_blank" rel="noopener">pair</a></td></tr>').join("");
+    setSection("check-dex",
+      '<table><thead><tr><th>DEX</th><th>Pair</th><th>Price</th><th>Liquidity</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<p class="small muted">' + pairs.length + ' pair(s) found. Top pair by liquidity shown first.</p>');
+
+    /* (e) Duplicate-name warning: same symbol, different contract */
+    const sym = (top.baseToken && top.baseToken.address.toLowerCase() === address.toLowerCase())
+      ? top.baseToken.symbol : (top.quoteToken ? top.quoteToken.symbol : null);
+    const others = new Map();
+    (dex.json.pairs || []).forEach((p) => {
+      if (!p.baseToken || !p.baseToken.symbol || !sym) return;
+      if (p.baseToken.symbol.toLowerCase() !== sym.toLowerCase()) return;
+      if (p.baseToken.address.toLowerCase() === address.toLowerCase()) return;
+      if (!others.has(p.baseToken.address.toLowerCase())) {
+        others.set(p.baseToken.address.toLowerCase(), {
+          address: p.baseToken.address, name: p.baseToken.name, symbol: p.baseToken.symbol,
+          dex: p.dexId, url: p.url, priceUsd: p.priceUsd
+        });
+      }
+    });
+    if (others.size) {
+      const items = [...others.values()].slice(0, 5).map((o) =>
+        '<li><span class="mono">' + esc(o.address) + '</span> — ' + esc(o.name || "") +
+        ' (' + esc(o.symbol) + ') on ' + esc(o.dex || "") + ', price ' + fmtUsd(o.priceUsd) +
+        (o.url ? ' — <a href="' + esc(o.url) + '" target="_blank" rel="noopener">pair</a>' : '') + '</li>').join("");
+      setSection("check-duplicates",
+        '<p><span class="status-bad">Warning: ' + others.size + ' other token(s) use the same symbol "' + esc(sym) + '".</span></p>' +
+        '<p class="small">Same symbol does not mean same token. Only the exact contract address counts — double-check it against the project\'s official site before minting or buying.</p><ul>' + items + '</ul>');
+    } else {
+      setSection("check-duplicates",
+        '<p><span class="status-ok">No same-symbol token found on Dexscreener.</span> ' +
+        'No other contract with the symbol "' + esc(sym || "?") + '" appeared in the search results.</p>');
+    }
+  }
+
+  /* (d) Honeypot.is */
+  const hp = await fetchJson(RADAR_CONFIG.HONEYPOT_URL + encodeURIComponent(address), 20000);
+  if (hp.ok && hp.json && hp.json.honeypotResult) {
+    const isHp = !!hp.json.honeypotResult.isHoneypot;
+    const buyTax = hp.json.simulationResult ? hp.json.simulationResult.buyTax : null;
+    const sellTax = hp.json.simulationResult ? hp.json.simulationResult.sellTax : null;
+    lastCheck.isHoneypot = isHp;
+    lastCheck.buyTax = buyTax; lastCheck.sellTax = sellTax;
+    setSection("check-honeypot",
+      '<dl class="kv">' +
+      '<dt>Honeypot</dt><dd>' + (isHp
+        ? '<span class="status-bad">YES — flagged as a honeypot (sales may fail)</span>'
+        : '<span class="status-ok">No — simulation could sell</span>') + '</dd>' +
+      '<dt>Buy tax</dt><dd>' + (buyTax != null ? esc(buyTax) + '%' : '<span class="status-muted">unknown</span>') + '</dd>' +
+      '<dt>Sell tax</dt><dd>' + (sellTax != null ? esc(sellTax) + '%' : '<span class="status-muted">unknown</span>') + '</dd>' +
+      '<dt>Risk</dt><dd>' + esc(hp.json.summary ? (hp.json.summary.risk || "") : "") +
+      (hp.json.summary && hp.json.summary.riskLevel != null ? ' (level ' + esc(hp.json.summary.riskLevel) + ')' : '') + '</dd>' +
+      '<dt>Open source</dt><dd>' + (hp.json.contractCode ? (hp.json.contractCode.openSource ? 'Yes' : 'No') : '<span class="status-muted">unknown</span>') + '</dd>' +
+      '</dl>');
+  } else if (hp.ok && hp.json && hp.json.error) {
+    setSection("check-honeypot", couldNotCheck("Honeypot.is returned an error for this address (" + esc(hp.json.error) + "). NFT contracts and non-tradeable tokens usually cannot be simulated"));
+  } else {
+    setSection("check-honeypot", couldNotCheck("Honeypot.is did not answer (HTTP " + (hp.status || "network error") + "). NFT contracts and non-tradeable tokens usually cannot be simulated"));
+  }
+
+  updatePreviewVerdict();
+}
+
+$("check-run").addEventListener("click", runCheck);
+$("check-address").addEventListener("keydown", (e) => { if (e.key === "Enter") runCheck(); });
+$("check-use-sample").addEventListener("click", () => {
+  $("check-address").value = "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c"; // WBNB
+  runCheck();
+});
+
+/* ---------- 3. PREVIEW ---------- */
+
+let bnbPriceUsd = null; // cached CoinGecko price
+
+async function getBnbPrice() {
+  if (bnbPriceUsd != null) return bnbPriceUsd;
+  const r = await fetchJson(RADAR_CONFIG.COINGECKO_BNB_URL, 15000);
+  if (r.ok && r.json && r.json.binancecoin && typeof r.json.binancecoin.usd === "number") {
+    bnbPriceUsd = r.json.binancecoin.usd;
+    return bnbPriceUsd;
+  }
+  return null;
+}
+
+$("preview-calc").addEventListener("click", async () => {
+  const amount = parseFloat($("preview-amount").value);
+  const unitBnb = parseFloat($("preview-price-bnb").value);
+  $("preview-result").hidden = false;
+  if (isNaN(amount) || isNaN(unitBnb) || amount < 0 || unitBnb < 0) {
+    $("preview-total-bnb").textContent = "Enter a valid amount and unit price (numbers ≥ 0).";
+    $("preview-total-usd").textContent = "—";
+    $("preview-bnb-price").textContent = "—";
+    return;
+  }
+  const totalBnb = amount * unitBnb;
+  $("preview-total-bnb").textContent = totalBnb.toLocaleString("en-US", { maximumFractionDigits: 8 }) + " BNB";
+  $("preview-bnb-price").textContent = "Fetching live BNB price…";
+  const price = await getBnbPrice();
+  if (price == null) {
+    $("preview-total-usd").textContent = "Could not fetch the BNB price (CoinGecko did not answer) — USD total unknown, not estimated.";
+    $("preview-bnb-price").textContent = "Could not fetch (CoinGecko did not answer).";
+  } else {
+    $("preview-total-usd").textContent = fmtUsd(totalBnb * price) + " (at " + fmtUsd(price) + " / BNB)";
+    $("preview-bnb-price").textContent = fmtUsd(price) + " / BNB (CoinGecko, live)";
+  }
+  updatePreviewVerdict();
+});
+
+$("preview-load-check").addEventListener("click", () => {
+  if (!lastCheck) {
+    updatePreviewVerdict();
+    return;
+  }
+  $("preview-address").value = lastCheck.address;
+  // Pre-tick boxes from the Check data; the user still confirms each one by
+  // leaving it ticked, and READY additionally requires the data to agree.
+  $("pv-verified").checked = lastCheck.verified === true;
+  $("pv-honeypot").checked = lastCheck.isHoneypot === false;
+  $("pv-tax").checked = lastCheck.buyTax != null && lastCheck.sellTax != null &&
+    lastCheck.buyTax <= 5 && lastCheck.sellTax <= 5;
+  $("pv-liquidity").checked = lastCheck.hasPair && lastCheck.liquidityUsd != null && lastCheck.liquidityUsd >= 1000;
+  updatePreviewVerdict();
+});
+
+function updatePreviewVerdict() {
+  const box = $("preview-verdict");
+  const boxes = {
+    verified: $("pv-verified").checked,
+    tax: $("pv-tax").checked,
+    honeypot: $("pv-honeypot").checked,
+    liquidity: $("pv-liquidity").checked
+  };
+  const allBoxes = boxes.verified && boxes.tax && boxes.honeypot && boxes.liquidity;
+  if (!lastCheck) {
+    box.className = "verdict not-ready";
+    box.textContent = "NOT READY — run the Check tab first, then tick every box.";
+    return;
+  }
+  const previewAddr = $("preview-address").value.trim().toLowerCase();
+  if (previewAddr && previewAddr !== lastCheck.address.toLowerCase()) {
+    box.className = "verdict not-ready";
+    box.textContent = "NOT READY — the address above does not match the last Check result (" +
+      lastCheck.address + "). Run Check on this address first.";
+    return;
+  }
+  const failures = [];
+  if (lastCheck.verified !== true) failures.push("contract is not verified");
+  if (lastCheck.isHoneypot !== false) failures.push(lastCheck.isHoneypot === true ? "flagged as a honeypot" : "honeypot status unknown");
+  if (lastCheck.buyTax == null || lastCheck.sellTax == null) failures.push("buy/sell tax unknown");
+  else if (lastCheck.buyTax > 5 || lastCheck.sellTax > 5) failures.push("tax above 5% (buy " + lastCheck.buyTax + "%, sell " + lastCheck.sellTax + "%)");
+  if (!lastCheck.hasPair || lastCheck.liquidityUsd == null || lastCheck.liquidityUsd < 1000) failures.push("no live pool with ≥ $1,000 liquidity");
+  if (failures.length) {
+    box.className = "verdict blocked";
+    box.textContent = "BLOCKED — Check data says: " + failures.join("; ") + ". Do not proceed on this token.";
+    return;
+  }
+  if (!allBoxes) {
+    box.className = "verdict not-ready";
+    box.textContent = "NOT READY — Check data passes, but tick every checklist box to confirm you verified each item.";
+    return;
+  }
+  box.className = "verdict ready";
+  box.textContent = "READY — all checks pass: verified, not a honeypot, tax ≤ 5%, liquidity ≥ $1,000. " +
+    "This app still cannot mint, buy, or sell for you — execute it yourself in your own wallet, if you choose to.";
+}
+
+["pv-verified", "pv-tax", "pv-honeypot", "pv-liquidity"].forEach((id) =>
+  $(id).addEventListener("change", updatePreviewVerdict));
+$("preview-address").addEventListener("input", updatePreviewVerdict);
+
+/* ---------- 4. VAULT (seeded, read-only) ---------- */
+
+/* Seeded from the owner's real holdings, as of 2026-11-30 (see README).
+ * Every value is labelled last-known unless a live Dexscreener price was
+ * fetched this session. No wallet is connected; nothing here is live account data. */
+const VAULT_SEED = [
+  { id: "colo-2813", group: "nft", project: "COLO", name: "COLO #2813",
+    detail: "Minted 2026-10-29.", status: "Listed", listing: "0.5 BNCB",
+    floor: "—", note: "Listed 2026-10-30 at 0.5 BNCB (net 0.495 after fee).", tokenContract: null },
+  { id: "stonk-15", group: "nft", project: "Stonk", name: "Stonk BSA #15",
+    detail: "Stonk Agents public slot.", status: "Listed", listing: "5 USDT",
+    floor: "—", note: "Listed at 5 USDT.", tokenContract: null },
+  { id: "hash-307", group: "nft", project: "Hashstone", name: "Hashstone #307 (Uncommon)",
+    detail: "1,827 $ATOMS slot, unmined.", status: "Listed", listing: "0.01 USDT",
+    floor: "—", note: "Listed 2026-10-31 at 0.01 USDT.", tokenContract: null },
+  { id: "hash-7466", group: "nft", project: "Hashstone", name: "Hashstone #7466 (Common)",
+    detail: "1,049 $ATOMS slot, unmined.", status: "Listed", listing: "0.01 USDT",
+    floor: "—", note: "Listed 2026-10-31 at 0.01 USDT.", tokenContract: null },
+  { id: "alien-2878", group: "nft", project: "AlienID", name: "AlienID #2878",
+    detail: "Free mint 2026-10-29.", status: "Listed", listing: "0.001 BNB",
+    floor: "Market floor 0.001 BNB (last-known 2026-11-14)", note: "AlienMarket fee 3%. Unsold.", tokenContract: null },
+  { id: "alien-2970", group: "nft", project: "AlienID", name: "AlienID #2970",
+    detail: "Free mint 2026-10-29.", status: "Listed", listing: "0.001 BNB",
+    floor: "Market floor 0.001 BNB (last-known 2026-11-14)", note: "AlienMarket fee 3%. Unsold.", tokenContract: null },
+  { id: "antopia-salt", group: "nft", project: "Antopia", name: "Salt Tide card — variant 14 (Pirate Captain)",
+    detail: "Opened from pack #1606 on 2026-11-23.", status: "Unlisted", listing: "—",
+    floor: "Card floor 65,000 ANTZ (last-known 2026-11-28); Salt Tide #5750 listed at 999,999 ANTZ",
+    note: "Pack opening also gave 5,000 ANTZ. $ANTZ has no verified pool/price — listing for ANTZ does not cash out to $ yet.",
+    tokenContract: "0x73BAcE4461E9bFD686E73994a91Dd1e4c01Ad6C9", tokenSymbol: "ANTZ" },
+  { id: "antz-balance", group: "token", project: "Antopia", name: "$ANTZ balance — 5,000 ANTZ",
+    detail: "From opening pack #1606.", status: "Held — no verified pool/price", listing: "—",
+    floor: "—", note: "$ANTZ has no verified pool or price; value in $ is unknown, not zero by assumption.",
+    tokenContract: "0x73BAcE4461E9bFD686E73994a91Dd1e4c01Ad6C9", tokenSymbol: "ANTZ" },
+  { id: "triforge-1138", group: "nft", project: "TRIFORGE", name: "Forge Key #1138",
+    detail: "Free mint 2026-11-29.", status: "Claim pending — pool opens 2026-12-02 09:01 +07", listing: "—",
+    floor: "—", note: "Each key claims 25,000,000 TRIFORGE. Unsellable until the pool opens.",
+    tokenContract: "0xC73ddcd3A25fD576F1e10B6e755f04C9fBDF51dd", tokenSymbol: "TRIFORGE" },
+  { id: "panda-3010", group: "staked", project: "Agent Panda", name: "Agent Panda #3010 (staked)",
+    detail: "Staked 2026-11-06, no lockup.", status: "Staked", listing: "—",
+    floor: "—", note: "Earns with #3030, about 1,000 APANDA/day combined. Pending 23,531.26 APANDA (last-known 2026-11-30). No trading pool yet — APANDA not sellable.",
+    tokenContract: "0x5ee7730164796a353ff7e8f5f8d7d9d2679f7e40", tokenSymbol: "APANDA" },
+  { id: "panda-3030", group: "staked", project: "Agent Panda", name: "Agent Panda #3030 (staked)",
+    detail: "Staked 2026-11-06, no lockup.", status: "Staked", listing: "—",
+    floor: "—", note: "Earns with #3010, about 1,000 APANDA/day combined. Pending 23,531.26 APANDA (last-known 2026-11-30). No trading pool yet — APANDA not sellable.",
+    tokenContract: "0x5ee7730164796a353ff7e8f5f8d7d9d2679f7e40", tokenSymbol: "APANDA" }
+];
+
+const vaultLive = {}; // tokenContract (lowercase) -> {priceUsd, liquidityUsd, fetchedAt} | {none:true}
+
+function vaultCard(item) {
+  const live = item.tokenContract ? vaultLive[item.tokenContract.toLowerCase()] : null;
+  let liveLine;
+  if (!item.tokenContract) {
+    liveLine = '<p class="small muted">Live price: not applicable (NFT with no token price feed in this MVP).</p>';
+  } else if (!live) {
+    liveLine = '<p class="small muted">Live price: not fetched yet — press "Refresh live prices".</p>';
+  } else if (live.none) {
+    liveLine = '<p class="small"><span class="status-unknown">No live pool found on Dexscreener</span> — last-known value shown; token may be unsellable right now.</p>';
+  } else {
+    liveLine = '<p class="small">Live: <strong>' + fmtUsd(live.priceUsd) + '</strong> / ' + esc(item.tokenSymbol || "") +
+      ' · liquidity ' + fmtUsd(live.liquidityUsd) +
+      ' <span class="muted">(Dexscreener, ' + esc(live.fetchedAt) + ')</span></p>';
+  }
+  return '<article class="card">' +
+    '<h3>' + esc(item.name) + ' <span class="score">' + esc(item.group.toUpperCase()) + '</span></h3>' +
+    '<div class="meta">' + esc(item.project) + ' · ' + esc(item.detail) + '</div>' +
+    '<dl class="kv" style="margin-top:8px">' +
+    '<dt>Status</dt><dd>' + esc(item.status) + '</dd>' +
+    '<dt>Listing</dt><dd>' + esc(item.listing) + ' <span class="muted small">(last-known, seeded 2026-11-30)</span></dd>' +
+    '<dt>Floor</dt><dd>' + esc(item.floor) + '</dd>' +
+    '</dl>' + liveLine +
+    '<p class="small muted">' + esc(item.note) + '</p>' +
+    '</article>';
+}
+
+function renderVault() {
+  const filter = $("vault-filter").value;
+  const items = VAULT_SEED.filter((i) => filter === "all" || i.group === filter);
+  $("vault-note").textContent = items.length + " holding(s) shown · " +
+    VAULT_SEED.length + " seeded in total · read-only, no wallet connected.";
+  $("vault-list").innerHTML = items.map(vaultCard).join("");
+}
+
+$("vault-filter").addEventListener("change", renderVault);
+
+$("vault-refresh-prices").addEventListener("click", async () => {
+  const btn = $("vault-refresh-prices");
+  btn.disabled = true;
+  btn.textContent = "Fetching live prices…";
+  const contracts = [...new Set(VAULT_SEED.filter((i) => i.tokenContract).map((i) => i.tokenContract))];
+  await Promise.all(contracts.map(async (addr) => {
+    const r = await fetchJson(RADAR_CONFIG.DEXSCREENER_SEARCH_URL + encodeURIComponent(addr), 15000);
+    const lc = addr.toLowerCase();
+    if (r.ok && r.json && Array.isArray(r.json.pairs)) {
+      const mine = r.json.pairs
+        .filter((p) => p.baseToken && p.baseToken.address && p.baseToken.address.toLowerCase() === lc)
+        .sort((a, b) => (b.liquidity && b.liquidity.usd || 0) - (a.liquidity && a.liquidity.usd || 0));
+      vaultLive[lc] = mine.length && mine[0].priceUsd != null
+        ? { priceUsd: parseFloat(mine[0].priceUsd), liquidityUsd: mine[0].liquidity ? mine[0].liquidity.usd : null, fetchedAt: new Date().toISOString().slice(0, 19) + "Z" }
+        : { none: true };
+    } else {
+      vaultLive[lc] = { none: true };
+    }
+  }));
+  btn.disabled = false;
+  btn.textContent = "Refresh live prices";
+  renderVault();
+});
+
+/* ---------- init ---------- */
+
+$("contract-address-note").textContent =
+  "testnet " + RADAR_CONFIG.CONTRACT_ADDRESS_TESTNET +
+  " / mainnet " + RADAR_CONFIG.CONTRACT_ADDRESS_MAINNET +
+  " · Agent ID registry " + RADAR_CONFIG.AGENT_ID_REGISTRY;
+loadCriteriaLocal();
+renderVault();
+loadRadar();
+updatePreviewVerdict();
