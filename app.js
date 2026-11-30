@@ -783,7 +783,7 @@ function providerRequest(method, params) {
 async function connectWallet() {
   const btn = $("wallet-connect");
   if (!window.ethereum) {
-    setWalletStatus("No wallet found in this browser. Open this page in MetaMask's in-app browser (or another EVM wallet browser).");
+    setWalletStatus("No wallet found in this browser. If your Agent ID is in MetaMask or another EVM wallet, open this page in that wallet's in-app browser. Binance Agentic Wallet holders: your agent saves criteria on-chain for you — no browser wallet needed.");
     return;
   }
   btn.disabled = true;
