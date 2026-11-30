@@ -119,10 +119,14 @@ const I18N = {
     vaultStaked: "Staked",
     vaultRefresh: "Refresh live prices",
     vaultLiveTitle: "Your wallet — live balances",
-    vaultLiveIntro: "Read from BSC mainnet for {addr}. Only tokens in the checked list are shown; NFTs need a separate lookup and are not listed here yet.",
+    vaultLiveIntro: "Read from BSC mainnet for {addr}. Only tokens in the checked list are shown. NFTs are counted per collection below — token IDs need an indexer lookup and are not shown.",
     vaultLiveLoading: "Reading your wallet balances…",
     vaultLiveEmpty: "No balances found in the checked token list (BNB is 0 too).",
     vaultLiveError: "Could not read wallet balances — the BSC public RPC did not answer. The seeded demo list below is unaffected.",
+    vaultLiveNfts: "Your NFTs — Agent ID mints held",
+    vaultLiveNftsLoading: "Checking NFT collections…",
+    vaultLiveNftsEmpty: "No Agent ID mint NFTs found in the checked collections.",
+    vaultLiveNftsNote: "Counts per collection only — token IDs need an indexer lookup and are not shown.",
     footer: "Web3 Radar MVP — static site, no backend, no sign-in, no wallet connection, no transactions. Data sources: MINTS index, BSC public RPC, Sourcify, Dexscreener, Honeypot.is, CoinGecko (all keyless). Vault demo entries are sample data, not real holdings; live balances appear only for a connected wallet. Not financial advice. See <a href=\"README.md\">README.md</a> for what is placeholder or disabled and why.",
   },
   vi: {
@@ -195,10 +199,14 @@ const I18N = {
     vaultStaked: "Đã stake",
     vaultRefresh: "Tải lại giá trực tiếp",
     vaultLiveTitle: "Ví của bạn — số dư trực tiếp",
-    vaultLiveIntro: "Đọc từ BSC mainnet cho {addr}. Chỉ hiện các token trong danh sách kiểm tra; NFT cần tra cứu riêng nên chưa liệt kê ở đây.",
+    vaultLiveIntro: "Đọc từ BSC mainnet cho {addr}. Chỉ hiện các token trong danh sách kiểm tra. NFT được đếm theo bộ sưu tập bên dưới — số hiệu token cần tra cứu riêng nên chưa hiện.",
     vaultLiveLoading: "Đang đọc số dư ví của bạn…",
     vaultLiveEmpty: "Không thấy số dư nào trong danh sách token đã kiểm tra (cả BNB cũng 0).",
     vaultLiveError: "Không đọc được số dư ví — BSC public RPC không trả lời. Danh sách mẫu phía dưới không bị ảnh hưởng.",
+    vaultLiveNfts: "NFT của bạn — các mint Agent ID đang giữ",
+    vaultLiveNftsLoading: "Đang kiểm tra các bộ sưu tập NFT…",
+    vaultLiveNftsEmpty: "Không thấy NFT mint Agent ID nào trong các bộ sưu tập đã kiểm tra.",
+    vaultLiveNftsNote: "Chỉ đếm theo bộ sưu tập — số hiệu token cần tra cứu riêng nên chưa hiện.",
     footer: "Web3 Radar MVP — trang tĩnh, không backend, không đăng nhập, không kết nối ví, không giao dịch. Nguồn dữ liệu: MINTS index, BSC public RPC, Sourcify, Dexscreener, Honeypot.is, CoinGecko (đều không cần key). Các mục Vault mẫu là dữ liệu minh họa, không phải tài sản thật; số dư trực tiếp chỉ hiện khi đã kết nối ví. Không phải lời khuyên tài chính. Xem <a href=\"README.md\">README.md</a> để biết phần nào là mẫu hoặc đã tắt và tại sao.",
   },
 };
@@ -961,9 +969,75 @@ async function loadLiveVault() {
     }));
     results.forEach((r) => { if (r) rows.push(r); });
   } catch (e) { anyError = true; }
-  liveVaultState = { address: addr, rows, error: anyError && rows.length === 0 };
+  liveVaultState = { address: addr, rows, error: anyError && rows.length === 0, nfts: [], nftsDone: false };
   renderLiveVault();
   renderVault();
+  // NFTs take longer (one balanceOf per collection) — fill them in when done.
+  loadLiveNfts(addr).then((nfts) => {
+    if (!liveVaultState || liveVaultState.address !== addr) return;
+    liveVaultState.nfts = nfts;
+    liveVaultState.nftsDone = true;
+    renderLiveVault();
+  });
+}
+
+/* Live NFT detection without an indexer key: balanceOf(address) on every
+ * ERC-721 contract in the MINTS index plus a short list of known Agent ID
+ * mint contracts that are not always in the index. BscScan/Moralis would
+ * give token IDs, but they need an API key — this returns counts per
+ * collection only ("COLO — 1 held", no token ID). One flaky contract must
+ * never break the rest; calls run in chunks of 20. */
+const KNOWN_NFT_CONTRACTS = [
+  { name: "COLO", address: "0xf807C78Ccc3C5CB88e66F6E22EC6B5e3626E78Ad" },
+  { name: "AlienID", address: "0xd12c42935f06b37337588b9169ba1593b534eb86" },
+  { name: "Antopia", address: "0x7e2bD45CD95d6603f347C5310Ee1Ce9Dd145c70B" },
+  { name: "TRIFORGE Forge Key", address: "0x9Ba4b1A4C0519B5dD8f773d7757fA2E3DbC666e0" },
+  { name: "Paw Gang", address: "0x587C303982187Ec578dF309d27670327b13202F8" },
+  { name: "Motor Agent", address: "0x86F83E98437A1DcF0e4A62828f68C1D53B3c7AB5" },
+  { name: "Agent Panda", address: "0x7561c414a7a6ff44fc81e9bfc2eda8f57c3ec61e" },
+  { name: "RipStack Origin", address: "0x72376F145c3e6af620b2aBEA259F9193460643Bd" },
+  { name: "Moribundus", address: "0x5eB9936F910b1cFaA9994fbC7Ae98A279A3d0F89" },
+  { name: "Lucky Charm Atlas", address: "0x5cfebb581e5c95303eb546f280f430573bb3c59e" },
+  { name: "ACAT", address: "0x28a38A372639E8C481aD41B9B16E52c3c6366ACC" },
+  { name: "dotBots", address: "0x4123F0f5ca048780C0c91aBC0c7ac12c77a0bF69" }
+];
+
+async function loadLiveNfts(addr) {
+  const entries = [];
+  const seen = new Set();
+  const add = (name, contract) => {
+    if (!name || !contract) return;
+    const lc = contract.toLowerCase();
+    if (seen.has(lc)) return;
+    seen.add(lc);
+    entries.push({ name, contract });
+  };
+  // 1) MINTS index ERC-721 NFT contracts (already loaded for Radar, else fetch).
+  let list = radarProjects;
+  if (!list.length) {
+    const r = await fetchJson(RADAR_CONFIG.MINTS_INDEX_URL, 15000);
+    if (r.ok && r.json) {
+      list = [...(r.json.featured || []), ...(r.json.projects || [])];
+    }
+  }
+  list.filter((p) => p.kind === "nft" && p.standard === "ERC-721")
+    .forEach((p) => add(p.name, p.contract));
+  // 2) Known Agent ID mint contracts not always in the index.
+  KNOWN_NFT_CONTRACTS.forEach((c) => add(c.name, c.address));
+  const found = [];
+  const CHUNK = 20;
+  for (let i = 0; i < entries.length; i += CHUNK) {
+    const results = await Promise.all(entries.slice(i, i + CHUNK).map(async (e) => {
+      try {
+        const r = await rpcEthCall(e.contract, encodeBalanceOf(addr));
+        if (!r.ok) return null;
+        const n = BigInt(r.result);
+        return n > 0n ? { name: e.name, count: n.toString() } : null;
+      } catch (err) { return null; }
+    }));
+    results.forEach((x) => { if (x) found.push(x); });
+  }
+  return found;
 }
 
 function renderLiveVault() {
@@ -979,6 +1053,16 @@ function renderLiveVault() {
     html += '<p class="small"><span class="status-unknown">' + esc(tr("vaultLiveError")) + '</span></p>';
   } else {
     html += '<p class="small muted">' + esc(tr("vaultLiveEmpty")) + '</p>';
+  }
+  html += '<h4>' + esc(tr("vaultLiveNfts")) + '</h4>';
+  if (!s.nftsDone) {
+    html += '<p class="small muted">' + esc(tr("vaultLiveNftsLoading")) + '</p>';
+  } else if (s.nfts.length) {
+    html += '<dl class="kv">' + s.nfts.map((n) =>
+      '<dt>' + esc(n.name) + '</dt><dd><strong>× ' + esc(n.count) + '</strong></dd>').join("") + '</dl>' +
+      '<p class="small muted">' + esc(tr("vaultLiveNftsNote")) + '</p>';
+  } else {
+    html += '<p class="small muted">' + esc(tr("vaultLiveNftsEmpty")) + '</p>';
   }
   box.innerHTML = html;
 }
